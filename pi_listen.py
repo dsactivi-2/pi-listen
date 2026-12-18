@@ -534,28 +534,35 @@ def detect_input_device() -> tuple[str, str]:
 class MicWatchdog:
     """Überwacht den ffmpeg-Capture: Gerätewechsel oder >timeout s ohne Daten → killt den Prozess."""
 
-    def __init__(self, get_name=None, timeout: float = 6.0, log_fn=log, error_fn=log_error):
+    def __init__(self, get_name=None, timeout: float = 6.0, log_fn=log, error_fn=log_error,
+                 startup_grace: float = 15.0):
         self.get_name = get_name or default_input_name
         self.timeout = timeout
+        self.startup_grace = startup_grace
         self.log_fn = log_fn
         self.error_fn = error_fn
         self.proc = None
         self.name = "?"
         self.last = time.time()
         self.device_name: str | None = None
+        self._attached_at = self.last
+        self._got_data = False
 
     def attach(self, proc, name: str) -> None:
         self.proc = proc
         self.name = name
         self.last = time.time()
+        self._attached_at = self.last
+        self._got_data = False
 
     def detach(self, proc=None) -> None:
         if proc is None or self.proc is proc:
             self.proc = None
 
     def touch(self) -> None:
-        """Datenfluss melden (verhindert Timeout)."""
+        """Datenfluss melden (beendet die Startkarenz und verhindert Timeout)."""
         self.last = time.time()
+        self._got_data = True
 
     def check(self, now: float | None = None) -> str | None:
         """Ein Prüfschritt: liefert 'switch' | 'timeout' | None."""
@@ -569,16 +576,31 @@ class MicWatchdog:
                     self.proc.kill()
                 except Exception:
                     pass
+                # Capture ist beendet — bis zum nächsten attach() nicht erneut melden.
+                self.proc = None
+                self.last = now
             result = "switch"
         if cur:
             self.device_name = cur
-        if self.proc is not None and now - self.last > self.timeout:
-            self.error_fn(f"Mikrofon liefert seit >{int(self.timeout)}s keine Daten ({self.name}) — Capture wird neu gestartet")
-            try:
-                self.proc.kill()
-            except Exception:
-                pass
-            result = "timeout"
+        if self.proc is not None:
+            # Nach attach() kann ffmpeg/CoreAudio (z. B. wenn eine andere App wie Soniox
+            # das Mikrofon gerade öffnet) länger als 6 s bis zum ersten Audio brauchen.
+            # Deshalb gilt bis zum ersten Datenpaket eine großzügigere Startkarenz.
+            since = now - self.last
+            if not self._got_data and now - self._attached_at <= self.startup_grace:
+                return result
+            if since > self.timeout:
+                proc = self.proc
+                # Zuerst entwaffnen: sonst meldet der Watchdog denselben Ausfall jede
+                # Sekunde erneut, bis die alte ffmpeg-Instanz wirklich beendet ist.
+                self.proc = None
+                self.last = now
+                self.error_fn(f"Mikrofon liefert seit >{int(self.timeout)}s keine Daten ({self.name}) — Capture wird neu gestartet")
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                result = "timeout"
         return result
 
 
