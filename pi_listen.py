@@ -176,7 +176,7 @@ class PiRPC:
         self._evf = open(EVENTS_FILE, "a", encoding="utf-8")
 
     def _pi_bin(self) -> str:
-        return shutil.which("pi") or "/Users/activi/.npm-global/bin/pi"
+        return shutil.which("pi") or str(Path.home() / ".npm-global/bin/pi")
 
     def start(self) -> None:
         tools = os.environ.get("PI_VOICE_TOOLS", "desktop_observe,desktop_act,desktop_driver,bash,read")

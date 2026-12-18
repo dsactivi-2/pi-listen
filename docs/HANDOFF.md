@@ -43,19 +43,19 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 
 | # | Thema | Prio |
 |---|---|---|
-| [#5](https://github.com/dsactivi-2/pi-listen/issues/1) | Secrets rotieren (TypeSafe/Cloudflare — im Chat sichtbar) | **deine Aufgabe** |
-| [#6](https://github.com/dsactivi-2/pi-listen/issues/2) | Alert-Banner im Ernstfall prüfen (sichtbar/lesbar?) | mittel |
-| [#7](https://github.com/dsactivi-2/pi-listen/issues/3) | Bootstrap `install.sh` (venvs, Modelle, brew, setup-jev, .env, cua-config) | hoch |
-| [#8](https://github.com/dsactivi-2/pi-listen/issues/4) | ✅ 26 Unit-Tests + Smoke-Skript (`tests/smoke.sh`) | erledigt |
-| [#9](https://github.com/dsactivi-2/pi-listen/issues/5) | ✅ Aufräumen: Vosk-Modell entfernt, `widget/build.sh`-Echo gefixt | erledigt |
-| [#10](https://github.com/dsactivi-2/pi-listen/issues/6) | Log-Rotation (`logs/*.log`, `pi-events.jsonl`) | mittel |
-| [#11](https://github.com/dsactivi-2/pi-listen/issues/7) | Versionen pi/pi-cua/cua-driver in Doku + Update-Prozedur | klein |
-| [#12](https://github.com/dsactivi-2/pi-listen/issues/8) | Optional: wöchentlicher pip-audit-Cron | optional |
-| [#13](https://github.com/dsactivi-2/pi-listen/issues/9) | Optional: Dependabot für requirements*.txt | optional |
-| [#14](https://github.com/dsactivi-2/pi-listen/issues/10) | Optional: uv-Lock mit Hashes (Variante C) | optional |
+| [#1](https://github.com/dsactivi-2/pi-listen/issues/1) | Secrets rotieren (TypeSafe/Cloudflare — im Chat sichtbar) | **deine Aufgabe** |
+| [#2](https://github.com/dsactivi-2/pi-listen/issues/2) | Alert-Banner im Ernstfall prüfen (sichtbar/lesbar?) | mittel |
+| [#3](https://github.com/dsactivi-2/pi-listen/issues/3) | ✅ Bootstrap `install.sh` (venvs, Modelle, brew, setup-jev, .env, CUA, MCP) | erledigt |
+| [#4](https://github.com/dsactivi-2/pi-listen/issues/4) | ✅ 26 Unit-Tests + Smoke-Skript (`tests/smoke.sh`) | erledigt |
+| [#5](https://github.com/dsactivi-2/pi-listen/issues/5) | ✅ Aufräumen: Vosk-Modell entfernt, `widget/build.sh`-Echo gefixt | erledigt |
+| [#6](https://github.com/dsactivi-2/pi-listen/issues/6) | Log-Rotation (`logs/*.log`, `pi-events.jsonl`) | mittel |
+| [#7](https://github.com/dsactivi-2/pi-listen/issues/7) | Versionen pi/pi-cua/cua-driver in Doku + Update-Prozedur | klein |
+| [#8](https://github.com/dsactivi-2/pi-listen/issues/8) | Optional: wöchentlicher pip-audit-Zeitplan | optional |
+| [#9](https://github.com/dsactivi-2/pi-listen/issues/9) | Optional: Dependabot für requirements*.txt | optional |
+| [#10](https://github.com/dsactivi-2/pi-listen/issues/10) | Optional: uv-Lock mit Hashes (Variante C) | optional |
 
-**Empfohlene Reihenfolge:** #9 → #8 → #7 → #6 → #10 → #11 → optional #12/#13/#14. #5 ist
-Nutzer-Aktion (Keys). **Nicht** Secrets aus `.env` ausgeben; `.env` bleibt gitignored.
+**Empfohlene Reihenfolge:** #6 → #7 → optional #8/#9/#10. #1 ist Nutzer-Aktion (Keys).
+Neuinstallation auf anderem Mac: `git clone … && ./install.sh` (siehe Doku §13). **Nicht** Secrets aus `.env` ausgeben; `.env` bleibt gitignored.
 
 ## Fallen (aus Erfahrung)
 
