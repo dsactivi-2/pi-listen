@@ -60,3 +60,25 @@ PI_LANG=de      # default; oder PI_LANG=auto (automatische Erkennung)
 - Überschreibbar per CLI: `--lang de|auto`.
 
 Sprachen werden also nicht automatisch erkannt, solange `PI_LANG=de` steht — für Deutsch ist das die genauere Wahl.
+
+### Deepgram-Variablen (vollständig)
+
+| Env | Default | Param | Hinweis |
+|---|---|---|---|
+| `DEEPGRAM_SMART_FORMAT` | true | `smart_format` | Formatierung (Datum/Uhrzeit/Zahlen), aktiviert zugleich Punctuation |
+| `DEEPGRAM_INTERIM_RESULTS` | true | `interim_results` | vorläufige Ergebnisse beim Streamen |
+| `DEEPGRAM_ENDPOINTING` | 300 | `endpointing` | ms, 0–5000 (10–999 meist am besten) |
+| `DEEPGRAM_KEYTERMS` | – | `keyterm` | bis 100 Begriffe, mehrere mit `\|` trennen — **bei Nova 3 der richtige Weg** |
+| `DEEPGRAM_DIARIZE` | true | `diarize` (false → aus) | Sprecherwechsel |
+| `DEEPGRAM_DIARIZE_MODEL` | latest | `diarize_model` | **nicht mit `diarize` kombinierbar** (Deepgram 400) — wenn gesetzt, wird nur `diarize_model` gesendet |
+| `DEEPGRAM_PUNCTUATE` | true | `punctuate` | Satzzeichen + Groß/Klein |
+| `DEEPGRAM_PROFANITY_FILTER` | false | `profanity_filter` | Schimpfwörter entfernen |
+| `DEEPGRAM_REDACT` | – | `redact` | z. B. `pii` — **nicht für `de`** (wird dann übersprungen + geloggt) |
+| `DEEPGRAM_REPLACE` | – | `replace` | `find:replace` (find lowercase), mehrere mit `\|` |
+| `DEEPGRAM_SEARCH` | – | `search` | Suchbegriffe, mehrere mit `\|` |
+| `DEEPGRAM_KEYWORDS` | – | `keywords` | `wort:boost`, mehrere mit `\|` — **nicht für Nova 3** (wird ignoriert + geloggt) |
+| `DEEPGRAM_VAD_EVENTS` | true | `vad_events` | „SpeechStarted"-Events |
+| `DEEPGRAM_DICTATION` | false | `dictation` | gesprochene Satzzeichen — **nicht für `de`** (übersprungen + geloggt) |
+| `DEEPGRAM_NUMERALS` | true | `numerals` | Zahlen als Ziffern („neunhundert" → „900") |
+
+Finden sich in `.env` / `.env.example`; alle werden beim Verbinden geloggt (`Deepgram-Parameter: …`).

@@ -408,8 +408,9 @@ def _env_bool(name: str, default: bool) -> bool:
 
 
 def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: threading.Event) -> None:
-    """Deepgram Live-STT (nova-3) inkl. Zusatzfunktionen: smart_format, punctuate,
-    diarize, numerals, interim_results, vad_events, endpointing, utterance_end_ms, keywords."""
+    """Deepgram Live-STT (nova-3) inkl. Zusatzfunktionen — alle über DEEPGRAM_*-ENV steuerbar:
+    smart_format, interim_results, endpointing, keyterm, diarize/diarize_model, punctuate,
+    profanity_filter, redact, replace, search, keywords, vad_events, dictation, numerals, utterance_end_ms."""
     import asyncio
     from urllib.parse import urlencode
     import websockets
@@ -417,26 +418,65 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
     key = os.environ.get("DEEPGRAM_API_KEY", "").strip()
     if not key:
         raise SystemExit("DEEPGRAM_API_KEY fehlt (in ~/pi-listen/.env setzen)")
-    model = os.environ.get("DEEPGRAM_MODEL", "nova-3-general")
-    params: dict[str, str] = {
-        "model": model,
-        "language": "multi" if args.lang == "auto" else args.lang,
-        "encoding": "linear16",
-        "sample_rate": "16000",
-        "channels": "1",
-        "interim_results": "true",
-        "smart_format": "true" if _env_bool("DEEPGRAM_SMART_FORMAT", True) else "false",
-        "punctuate": "true" if _env_bool("DEEPGRAM_PUNCTUATE", True) else "false",
-        "diarize": "true" if _env_bool("DEEPGRAM_DIARIZE", True) else "false",
-        "numerals": "true" if _env_bool("DEEPGRAM_NUMERALS", True) else "false",
-        "vad_events": "true",
-        "endpointing": os.environ.get("DEEPGRAM_ENDPOINTING", "300"),
-        "utterance_end_ms": os.environ.get("DEEPGRAM_UTTERANCE_END_MS", "1000"),
-    }
+    model = os.environ.get("DEEPGRAM_MODEL", "nova-3-general").strip()
+    lang = "multi" if args.lang == "auto" else args.lang
+
+    def _flag(name: str, default: bool) -> str:
+        return "true" if _env_bool(name, default) else "false"
+
+    def _split(env_name: str) -> list[str]:
+        raw = os.environ.get(env_name, "").strip()
+        return [x.strip() for x in re.split(r"[|\n]", raw) if x.strip()] if raw else []
+
+    params: list[tuple[str, str]] = [
+        ("model", model),
+        ("language", lang),
+        ("encoding", "linear16"),
+        ("sample_rate", "16000"),
+        ("channels", "1"),
+        ("interim_results", _flag("DEEPGRAM_INTERIM_RESULTS", True)),
+        ("smart_format", _flag("DEEPGRAM_SMART_FORMAT", True)),
+        ("punctuate", _flag("DEEPGRAM_PUNCTUATE", True)),
+        ("numerals", _flag("DEEPGRAM_NUMERALS", True)),
+        ("vad_events", _flag("DEEPGRAM_VAD_EVENTS", True)),
+        ("profanity_filter", _flag("DEEPGRAM_PROFANITY_FILTER", False)),
+        ("endpointing", os.environ.get("DEEPGRAM_ENDPOINTING", "300")),
+        ("utterance_end_ms", os.environ.get("DEEPGRAM_UTTERANCE_END_MS", "1000")),
+    ]
+    # Diarization: diarize_model und diarize duerfen NICHT kombiniert werden (Deepgram 400)
+    dm = os.environ.get("DEEPGRAM_DIARIZE_MODEL", "").strip()
+    if _env_bool("DEEPGRAM_DIARIZE", True):
+        if dm:
+            params.append(("diarize_model", dm))
+        else:
+            params.append(("diarize", "true"))
+    else:
+        params.append(("diarize", "false"))
+    for term in _split("DEEPGRAM_KEYTERMS"):
+        params.append(("keyterm", term))
+    for phrase in _split("DEEPGRAM_SEARCH"):
+        params.append(("search", phrase))
+    for item in _split("DEEPGRAM_REPLACE"):
+        params.append(("replace", item))
     kws = os.environ.get("DEEPGRAM_KEYWORDS", "").strip()
     if kws:
-        params["keywords"] = kws
+        if "nova-3" in model.lower():
+            log("Deepgram: DEEPGRAM_KEYWORDS wird bei Nova 3 nicht unterstützt — ignoriert (nutze DEEPGRAM_KEYTERMS)")
+        else:
+            params.append(("keywords", kws.replace("|", ",")))
+    if _env_bool("DEEPGRAM_DICTATION", False):
+        if lang == "de":
+            log("Deepgram: DEEPGRAM_DICTATION ist für Deutsch (de) nicht verfügbar — ignoriert")
+        else:
+            params.append(("dictation", "true"))
+    redact = os.environ.get("DEEPGRAM_REDACT", "").strip()
+    if redact:
+        if lang == "de":
+            log("Deepgram: DEEPGRAM_REDACT ist für Deutsch (de) nicht verfügbar — ignoriert")
+        else:
+            params.append(("redact", redact))
     url = "wss://api.deepgram.com/v1/listen?" + urlencode(params)
+    log("Deepgram-Parameter: " + ", ".join(f"{k}={v}" for k, v in params if k not in ("encoding", "sample_rate", "channels")))
 
     async def _run() -> None:
         headers = {"Authorization": f"Token {key}"}
