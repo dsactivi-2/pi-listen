@@ -50,6 +50,27 @@ def notify(title: str, text: str) -> None:
         pass
 
 
+ERROR_FILE = LOGS / "errors.log"
+ALERT_FILE = HERE / "runtime" / "alert.json"
+
+
+def log_error(msg: str, alert: bool = True) -> None:
+    """Fehler ins Backend-Log + Alert-Datei (Banner) + Notification."""
+    ts = time.time()
+    line = f"{time.strftime('%H:%M:%S')} {msg}"
+    with _log_lock:
+        with open(ERROR_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    log("FEHLER: " + str(msg)[:300])
+    if alert:
+        try:
+            ALERT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            ALERT_FILE.write_text(json.dumps({"ts": ts, "text": str(msg)[:600]}, ensure_ascii=False))
+        except Exception:
+            pass
+        notify("⚠ pi-listen Fehler", str(msg)[:200])
+
+
 def load_soniox_key() -> str:
     key = os.environ.get("SONIOX_API_KEY")
     if key:
@@ -111,6 +132,11 @@ def start_widget(session_file: str) -> None:
         subprocess.Popen([str(aexe), session_file or ""], cwd=str(WIDGET_DIR),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         log(f"Antwort-Panel gestartet (löscht sich nach {os.environ.get('PI_ANSWER_HIDE_S', '20')}s)")
+    alert_exe = WIDGET_DIR / "pi-alert-panel"
+    if alert_exe.exists():
+        subprocess.Popen([str(alert_exe)], cwd=str(WIDGET_DIR),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        log("Alert-Panel gestartet")
 
 
 def spawn_wake_oww(args) -> None:
@@ -478,7 +504,7 @@ def detect_input_device() -> tuple[str, str]:
 def mic_chunks(device: str | None):
     """Mikro-PCM-Stream. device=None → folgt automatisch dem System-Standard-Eingang
     (Wechsel z. B. AirPods <-> MacBook-Mikrofon werden erkannt und der ffmpeg-Capture neu gestartet)."""
-    state: dict = {"proc": None}
+    state: dict = {"proc": None, "last": time.time(), "name": "?"}
     stop = threading.Event()
 
     if device is None:
@@ -491,11 +517,18 @@ def mic_chunks(device: str | None):
                     p = state.get("proc")
                     if p is not None:
                         try:
-                            p.terminate()
+                            p.kill()
                         except Exception:
                             pass
                 if cur:
                     last = cur
+                p = state.get("proc")
+                if p is not None and time.time() - state.get("last", 0) > 6.0:
+                    log_error(f"Mikrofon liefert seit >6s keine Daten ({state.get('name')}) — Capture wird neu gestartet")
+                    try:
+                        p.kill()
+                    except Exception:
+                        pass
         threading.Thread(target=watcher, daemon=True).start()
 
     try:
@@ -513,17 +546,20 @@ def mic_chunks(device: str | None):
             ]
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             state["proc"] = p
+            state["name"] = name if device is None else f"Index {device}"
+            state["last"] = time.time()
             assert p.stdout
             try:
                 while True:
                     b = p.stdout.read(2048)
                     if not b:
                         break
+                    state["last"] = time.time()
                     yield b
             finally:
                 state["proc"] = None
                 try:
-                    p.terminate()
+                    p.kill()
                 except Exception:
                     pass
             if device is not None:
@@ -692,7 +728,7 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
         elif t == "UtteranceEnd":
             flush("end")
         elif t == "Error":
-            log(f"Deepgram Fehler: {ev}")
+            log_error(f"Deepgram Fehler: {ev}")
 
     def _connect_cm():
         headers = {"Authorization": f"Token {key}"}
@@ -715,7 +751,7 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
                         asyncio.run_coroutine_threadsafe(q.put(b), loop)
                     asyncio.run_coroutine_threadsafe(q.put(None), loop)
                 except Exception as e:
-                    log(f"Audio-Reader Fehler: {e}")
+                    log_error(f"Audio-Reader Fehler: {e!r}")
 
             threading.Thread(target=reader, daemon=True).start()
             log(f"Deepgram verbunden ({model}) — lausche …")
@@ -765,7 +801,7 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
                         if active.is_set():
                             asyncio.run_coroutine_threadsafe(q.put((seq, b)), loop)
             except Exception as e:
-                log(f"Audio-Reader Fehler: {e}")
+                log_error(f"Audio-Reader Fehler: {e!r}")
 
         threading.Thread(target=reader, daemon=True).start()
         log("Deepgram-Bereitschaft: warte auf Wake (openWakeWord/Weckwort) …")
@@ -824,7 +860,7 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
                         active.clear()
                         stask.cancel()
             except Exception as e:
-                log(f"Deepgram Verbindungsfehler: {type(e).__name__} {str(e)[:160]}")
+                log_error(f"Deepgram Verbindungsfehler: {type(e).__name__} {str(e)[:160]}")
             with hlock:
                 active.clear()
             await asyncio.sleep(0.15)
@@ -949,6 +985,10 @@ def main() -> None:
             run_deepgram(args, state, lock, flush, stop_timer)
     except KeyboardInterrupt:
         log("Abbruch (KeyboardInterrupt)")
+    except Exception as e:
+        import traceback
+        log_error(f"Listener-Fehler: {type(e).__name__}: {e}\n{traceback.format_exc()[-900:]}")
+        raise
     finally:
         stop_timer.set()
         flush("ende")

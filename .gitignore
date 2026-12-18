@@ -10,3 +10,4 @@ runtime/
 models/
 .venv-oww/
 widget/pi-answer-panel
+widget/pi-alert-panel
