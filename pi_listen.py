@@ -145,7 +145,8 @@ class PiRPC:
         return shutil.which("pi") or "/Users/activi/.npm-global/bin/pi"
 
     def start(self) -> None:
-        cmd = [self._pi_bin(), "--mode", "rpc"]
+        tools = os.environ.get("PI_VOICE_TOOLS", "desktop_observe,desktop_act,desktop_driver,bash,read")
+        cmd = [self._pi_bin(), "--mode", "rpc", "--no-skills", "--no-mcp", "--tools", tools]
         log(f"starte pi RPC: {' '.join(cmd)} (cwd={VOICE_CWD})")
         self.proc = subprocess.Popen(
             cmd,

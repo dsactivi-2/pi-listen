@@ -152,3 +152,9 @@ Eigene Weckwörter:
 1. **Transkript-Weg (sofort, ohne Modell):** `PI_WAKE_WORD` erweitern (mehrere mit `|`) — erkennt Deepgram im Text (z. B. `pi|hey pi|…`).
 2. **Porcupine (Picovoice):** `pvporcupine.train_wake_word_from_phrase(access_key, out.pptx?, 'de', 'hey pi')` erzeugt ein deutsches Custom-Modell — braucht kostenlosen **Picovoice AccessKey** (Console).
 3. **openWakeWord custom:** eigenes ONNX-Modell trainieren (openwakeword.train, synthetische Positiv-Samples + Negativ-Daten; aufwändiger).
+
+## Voice-pi: eingeschraenkte Tools & Skills
+
+Die RPC-Instanz wird mit `--no-skills --no-mcp --tools desktop_observe,desktop_act,desktop_driver,bash,read` gestartet
+(`PI_VOICE_TOOLS` ueberschreibt die Liste). Kontext: `/Users/Shared/pi-voice/AGENTS.md` (Kopie: `voice-AGENTS.md`) —
+nur Bildschirm/Maus/Tastatur per cua-driver + API per bash; Ziel nennen statt Schrittliste.
