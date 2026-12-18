@@ -111,6 +111,9 @@ step "Tests"
 python3 -m unittest discover -s tests -v
 "$HOME/.venvs/cua-driver/bin/python" -c "import cua_driver; print('CUA-Python-SDK OK')"
 
+step "Autostart (LaunchAgents)"
+./scripts/install-autostart.sh
+
 cat <<EOF
 
 Fertig eingerichtet: $REPO
@@ -120,6 +123,9 @@ Nächste Schritte (einmalig, nicht automatisierbar):
 2. Bei pi anmelden: 'pi' starten und /login (oder 'pi auth login <provider>').
 3. Falls CUA-Berechtigungen noch fehlen: '$CUA_BIN permissions grant' (GUI).
 4. Starten: ./start.sh    ·    Alias: pi-listen    ·    Prüfen: python3 scripts/cua-check.py
+5. Update später: ./scripts/update.sh    ·    Versionen: ./scripts/versions.sh
+
+Autostart ist eingerichtet: LaunchAgents de.activi.pilisten und de.activi.cuadaemon (Start beim Login).
 
 Nicht im Git (bewusst): .env (Secrets), pi-auth.json, Sessions, Logs, venvs, CUA-App, Chrome-Grant.
 EOF
