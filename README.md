@@ -171,6 +171,7 @@ python3 -m unittest discover -s tests -v        # 26 Unit-Tests
 ./tests/smoke.sh                                 # lokal: inkl. Wake-Simulation (TTS-Audio)
 pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
+python3 scripts/cua-check.py                      # CUA-Driver-Check (Live-Lesetests)
 ```
 GitHub Actions (`.github/workflows/ci.yml`, Job `tests`): py_compile, `bash -n`, Unit-Tests, Swift-Build, pip-audit.
 `main` ist geschützt (PR + linear history + required check `tests`) — nur Squash-Merge.

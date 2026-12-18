@@ -26,6 +26,7 @@ for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agen
 ./widget/build.sh          # 3 Swift-Panels (pi-voice-panel, pi-answer-panel, pi-alert-panel)
 pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
+python3 scripts/cua-check.py   # CUA-Driver-Fähigkeiten prüfen (nur Lesetests, Markdown-Report)
 
 # Tests ohne Mikro:
 .venv/bin/python pi_listen.py --engine deepgram --audio-file X.pcm --no-pi   # PCM s16le 16k mono
