@@ -33,6 +33,9 @@ tail -f logs/listen.log        # Live-Log: STT [end]: … / pi sagt: …
 - **Mikrofon:** Default = System-Standardeingabe (Name aus `system_profiler SPAudioDataType`
   → ffmpeg-AVFoundation-Index). Nie blind Index 0 — Geräte-Reihenfolge ändert sich
   (AirPods/Teams Audio)!
+- **Auto-Follow:** solange `--device` nicht gesetzt ist, prüft ein Watcher jede Sekunde den
+  System-Default-Input; bei Wechsel (z. B. AirPods ↔ MacBook-Mikrofon) oder Geräteverlust wird
+  der ffmpeg-Capture automatisch neu gestartet. Test: `SwitchAudioSource -s "<Name>" -t input`.
 - **Soniox:** Key aus `~/.config/soniox/env` (`SONIOX_API_KEY`), `RealtimeSTTConfig(model="stt-rt-v6",
   audio_format="pcm_s16le", sample_rate=16000, num_channels=1, language_hints=["de"],
   enable_endpoint_detection=True)`. `<end>`-Token → flush; Fallback nach 1.5 s Stille.

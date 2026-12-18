@@ -246,21 +246,25 @@ class PiRPC:
 # --------------------------------------------------------------------------
 # Audio (Mikro / Datei) -> PCM s16le 16k mono
 # --------------------------------------------------------------------------
-def detect_input_device() -> tuple[str, str]:
-    """Default-Eingabegerät des Systems ermitteln und auf ffmpeg-AVFoundation-Index mappen."""
-    name = None
+def default_input_name() -> str | None:
+    """Name des System-Standard-Eingabegeräts (system_profiler, ~0,3 s)."""
     try:
-        sp = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True, text=True, timeout=15).stdout
+        sp = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True, text=True, timeout=10).stdout
         cur = None
         for line in sp.splitlines():
             stripped = line.strip()
             if line.startswith("        ") and not line.startswith("            ") and stripped.endswith(":"):
                 cur = stripped[:-1]
             elif "Default Input Device: Yes" in line and cur:
-                name = cur
-                break
+                return cur
     except Exception:
         pass
+    return None
+
+
+def detect_input_device() -> tuple[str, str]:
+    """Default-Eingabegerät des Systems ermitteln und auf ffmpeg-AVFoundation-Index mappen."""
+    name = default_input_name()
     devs: dict[int, str] = {}
     try:
         p = subprocess.run(["ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
@@ -286,25 +290,62 @@ def detect_input_device() -> tuple[str, str]:
     return "0", "?"
 
 
-def mic_chunks(device: str):
-    cmd = [
-        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-        "-f", "avfoundation", "-i", f":{device}",
-        "-ac", "1", "-ar", "16000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1",
-    ]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    assert p.stdout
+def mic_chunks(device: str | None):
+    """Mikro-PCM-Stream. device=None → folgt automatisch dem System-Standard-Eingang
+    (Wechsel z. B. AirPods <-> MacBook-Mikrofon werden erkannt und der ffmpeg-Capture neu gestartet)."""
+    state: dict = {"proc": None}
+    stop = threading.Event()
+
+    if device is None:
+        def watcher() -> None:
+            last = default_input_name()
+            while not stop.wait(1.0):
+                cur = default_input_name()
+                if cur and last and cur != last:
+                    log(f"Mikrofon-Wechsel erkannt: {last} -> {cur}")
+                    p = state.get("proc")
+                    if p is not None:
+                        try:
+                            p.terminate()
+                        except Exception:
+                            pass
+                if cur:
+                    last = cur
+        threading.Thread(target=watcher, daemon=True).start()
+
     try:
-        while True:
-            b = p.stdout.read(2048)
-            if not b:
+        while not stop.is_set():
+            if device is None:
+                idx, name = detect_input_device()
+                log(f"Mikrofon: {name} [Index {idx}]")
+            else:
+                idx = device
+                log(f"Mikrofon: Index {device} (fix)")
+            cmd = [
+                "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                "-f", "avfoundation", "-i", f":{idx}",
+                "-ac", "1", "-ar", "16000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1",
+            ]
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            state["proc"] = p
+            assert p.stdout
+            try:
+                while True:
+                    b = p.stdout.read(2048)
+                    if not b:
+                        break
+                    yield b
+            finally:
+                state["proc"] = None
+                try:
+                    p.terminate()
+                except Exception:
+                    pass
+            if device is not None:
                 break
-            yield b
+            time.sleep(0.4)
     finally:
-        try:
-            p.terminate()
-        except Exception:
-            pass
+        stop.set()
 
 
 def file_chunks(path: str, realtime: bool = True):
@@ -332,10 +373,10 @@ def main() -> None:
 
     load_dotenv()
     if not args.audio_file and args.device is None:
-        args.device, devname = detect_input_device()
-        log(f"Mikrofon (System-Default): {devname} [Index {args.device}]")
+        _idx, devname = detect_input_device()
+        log(f"Mikrofon (System-Default, folgt automatisch): {devname} [Index {_idx}]")
     log("=" * 60)
-    log(f"pi_listen start (model={args.model}, audio={'file:'+args.audio_file if args.audio_file else 'mic:'+str(args.device)})")
+    log(f"pi_listen start (model={args.model}, audio={'file:'+args.audio_file if args.audio_file else 'mic:'+(str(args.device) if args.device is not None else 'auto')})")
 
     pi = None if args.no_pi else PiRPC()
     if pi:
