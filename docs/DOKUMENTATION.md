@@ -425,3 +425,21 @@ mit `--grant existing-profile` (wenn Rechte da sind) und lässt Unit-Tests + SDK
 
 Einmalig menschlich (nicht im Git): Secrets in `.env`, pi-Login (`~/.pi/agent/auth.json`),
 CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche MCP-Server, alte Sessions.
+
+
+## 14. Autostart, Logrotation, Update, Versionen
+
+- **LaunchAgents** (`~/Library/LaunchAgents/`, per `./scripts/install-autostart.sh`):
+  - `de.activi.pilisten.plist` → `./scripts/launchd-pilisten.sh` (startet den Listener; `listen.pid` = PID;
+    `daemon.out` wird vor Start rotiert). `RunAtLoad=true`, `KeepAlive=false` → Start beim Login,
+    `./stop.sh` stoppt dauerhaft; kein automatischer Neustart nach `stop.sh`.
+  - `de.activi.cuadaemon.plist` → `./scripts/launchd-cuadaemon.sh` (`cua-driver serve --grant existing-profile`),
+    damit der Chrome-Grant nach jedem Login automatisch aktiv ist.
+  - Logs: `logs/launchd-pilisten.{out,err}`, `logs/launchd-cuadaemon.{out,err}`.
+- **Logrotation:** Größenbasiert in Python (Schwelle per ENV: `PI_LOG_MAX_BYTES` 10 MB für `listen.log`/
+  `errors.log`, `PI_EVENTS_MAX_BYTES` 50 MB für `pi-events.jsonl`, `PI_LOG_BACKUPS` 3) und per
+  `scripts/rotate-log.sh` für `daemon.out`. Dateien heißen dann `listen.log.1` … `.3`.
+- **Update:** `./scripts/update.sh` (`git pull --ff-only`, `pi update --extensions`, `cua-driver update --apply`,
+  `./install.sh` inkl. Tests/Autostart). Danach JEV-Patch nicht vergessen — `install.sh` führt `setup-jev.sh` aus.
+- **Versionen:** `./scripts/versions.sh` zeigt Live-Stände; festgehalten in [`VERSIONEN.md`](VERSIONEN.md).
+

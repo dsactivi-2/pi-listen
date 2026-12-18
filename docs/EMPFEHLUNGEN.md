@@ -40,11 +40,12 @@ Der Ausfall eben (Mikro-Index-Wechsel + hängender ffmpeg) hat gezeigt: Robusthe
 4. **Setup/Bootstrap script** (`install.sh`): venvs + pip + openWakeWord-Modelle + brew-Deps + setup-jev +
    `.env`-Vorlage + cua-config setzen — reproduzierbarer Neuaufbau. — ✅ erledigt (`./install.sh`, idempotent;
    inkl. CUA Driver/MCP/JEV/Python-SDK/Alias; Secrets & Berechtigungen bleiben einmalig menschlich).
-5. **Abhängigkeiten pinnen** — ✅ erledigt (`requirements.txt`, `requirements-oww.txt` aus `pip freeze`,
-   pip-audit in CI). Offen: Versionen `pi`/`pi-cua`/`cua-driver` in Doku festhalten.
+5. **Abhängigkeiten pinnen** — ✅ erledigt (`requirements.txt`, `requirements-oww.txt`, `requirements-cua.txt`;
+   pip-audit in CI). Versionen stehen in `docs/VERSIONEN.md` + `./scripts/versions.sh`.
 6. **Aufräumen** — ✅ erledigt: `stop.sh` sauber, Watchdog; Vosk-Modell (91 MB, ungenutzt) entfernt,
    `widget/build.sh`-Echo korrigiert (nennt alle 3 Panels).
-7. **Log-Rotation**: `logs/*.log` wachsen → Rotation/Compact. — ⬜ offen
+7. **Log-Rotation**: ✅ erledigt (10 MB/3 Backups für listen/errors/daemon.out, 50 MB für pi-events.jsonl; ENV `PI_LOG_MAX_BYTES`, `PI_EVENTS_MAX_BYTES`).
+9. **Autostart & Update**: ✅ `scripts/install-autostart.sh` (LaunchAgents) + `scripts/update.sh` + `scripts/versions.sh`.
 8. **Mikro-Watchdog-Reporting**: ✅ umgesetzt (`log_error` → `errors.log` + `alert.json` → Banner).
 
 ## Stufe 3 — Gut zu haben (Nice-to-have)

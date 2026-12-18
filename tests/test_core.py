@@ -220,5 +220,29 @@ class TestMicWatchdog(unittest.TestCase):
         self.assertEqual(proc.killed, 0)
 
 
+
+
+class TestRotateLog(unittest.TestCase):
+    def test_rotates_and_keeps_backups(self):
+        with tempfile.TemporaryDirectory() as d:
+            lg = Path(d) / "x.log"
+            lg.write_text("a" * 50)
+            pl.rotate_log(lg, max_bytes=100, backups=2)
+            self.assertTrue(lg.exists())
+            self.assertFalse((Path(d) / "x.log.1").exists())
+            lg.write_text("b" * 200)
+            pl.rotate_log(lg, max_bytes=100, backups=2)
+            self.assertFalse(lg.exists())
+            self.assertEqual((Path(d) / "x.log.1").read_text(), "b" * 200)
+            lg.write_text("c" * 200)
+            pl.rotate_log(lg, max_bytes=100, backups=2)
+            self.assertEqual((Path(d) / "x.log.1").read_text(), "c" * 200)
+            self.assertEqual((Path(d) / "x.log.2").read_text(), "b" * 200)
+            lg.write_text("d" * 200)
+            pl.rotate_log(lg, max_bytes=100, backups=2)
+            self.assertEqual((Path(d) / "x.log.2").read_text(), "c" * 200)
+            self.assertFalse((Path(d) / "x.log.3").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

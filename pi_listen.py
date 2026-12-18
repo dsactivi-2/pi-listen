@@ -30,10 +30,35 @@ VOICE_CWD = Path("/Users/Shared/pi-voice")
 
 _log_lock = threading.Lock()
 
+MAX_LOG_BYTES = int(os.environ.get("PI_LOG_MAX_BYTES", str(10 * 1024 * 1024)))      # listen/errors/daemon.out
+MAX_EVENTS_BYTES = int(os.environ.get("PI_EVENTS_MAX_BYTES", str(50 * 1024 * 1024)))  # pi-events.jsonl
+LOG_BACKUPS = int(os.environ.get("PI_LOG_BACKUPS", "3"))
+
+
+def rotate_log(path: Path, max_bytes: int, backups: int = LOG_BACKUPS) -> None:
+    """Größenbasierte Rotation: path → path.1 → … → path.<backups> (älteste wird gelöscht)."""
+    try:
+        if path.stat().st_size <= max_bytes:
+            return
+    except FileNotFoundError:
+        return
+    except Exception:
+        return
+    try:
+        for i in range(backups - 1, 0, -1):
+            src = path.with_name(f"{path.name}.{i}")
+            dst = path.with_name(f"{path.name}.{i + 1}")
+            if src.exists():
+                src.replace(dst)
+        path.replace(path.with_name(f"{path.name}.1"))
+    except Exception:
+        pass
+
 
 def log(msg: str) -> None:
     line = f"{time.strftime('%H:%M:%S')} {msg}"
     with _log_lock:
+        rotate_log(LOG_FILE, MAX_LOG_BYTES)
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(line + "\n")
         print(line, flush=True)
@@ -59,6 +84,7 @@ def log_error(msg: str, alert: bool = True) -> None:
     ts = time.time()
     line = f"{time.strftime('%H:%M:%S')} {msg}"
     with _log_lock:
+        rotate_log(ERROR_FILE, MAX_LOG_BYTES)
         with open(ERROR_FILE, "a", encoding="utf-8") as f:
             f.write(line + "\n")
     log("FEHLER: " + str(msg)[:300])
@@ -233,6 +259,10 @@ class PiRPC:
                 log(f"pi raw: {line[:200]}")
                 continue
             try:
+                if self._evf.tell() > MAX_EVENTS_BYTES:
+                    self._evf.close()
+                    rotate_log(EVENTS_FILE, MAX_EVENTS_BYTES)
+                    self._evf = open(EVENTS_FILE, "a", encoding="utf-8")
                 self._evf.write(line + "\n")
                 self._evf.flush()
             except Exception:

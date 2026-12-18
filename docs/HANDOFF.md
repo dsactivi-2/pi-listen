@@ -48,8 +48,8 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 | [#3](https://github.com/dsactivi-2/pi-listen/issues/3) | ✅ Bootstrap `install.sh` (venvs, Modelle, brew, setup-jev, .env, CUA, MCP) | erledigt |
 | [#4](https://github.com/dsactivi-2/pi-listen/issues/4) | ✅ 26 Unit-Tests + Smoke-Skript (`tests/smoke.sh`) | erledigt |
 | [#5](https://github.com/dsactivi-2/pi-listen/issues/5) | ✅ Aufräumen: Vosk-Modell entfernt, `widget/build.sh`-Echo gefixt | erledigt |
-| [#6](https://github.com/dsactivi-2/pi-listen/issues/6) | Log-Rotation (`logs/*.log`, `pi-events.jsonl`) | mittel |
-| [#7](https://github.com/dsactivi-2/pi-listen/issues/7) | Versionen pi/pi-cua/cua-driver in Doku + Update-Prozedur | klein |
+| [#6](https://github.com/dsactivi-2/pi-listen/issues/6) | ✅ Log-Rotation (listen/errors/daemon.out + pi-events.jsonl) | erledigt |
+| [#7](https://github.com/dsactivi-2/pi-listen/issues/7) | ✅ Versionen (`docs/VERSIONEN.md`) + Update-Prozedur (`scripts/update.sh`) | erledigt |
 | [#8](https://github.com/dsactivi-2/pi-listen/issues/8) | Optional: wöchentlicher pip-audit-Zeitplan | optional |
 | [#9](https://github.com/dsactivi-2/pi-listen/issues/9) | Optional: Dependabot für requirements*.txt | optional |
 | [#10](https://github.com/dsactivi-2/pi-listen/issues/10) | Optional: uv-Lock mit Hashes (Variante C) | optional |
