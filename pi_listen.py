@@ -104,6 +104,27 @@ def start_widget(session_file: str) -> None:
     log(f"Widget gestartet (Session: {session_file})")
 
 
+def spawn_wake_oww(args) -> None:
+    """Startet den lokalen openWakeWord-Wecker (.venv-oww) neben dem Listener."""
+    exe = HERE / ".venv-oww" / "bin" / "python"
+    script = HERE / "wake_oww.py"
+    model = os.environ.get("PI_WAKE_OWW_MODEL", "hey_jarvis")
+    if not exe.exists() or not script.exists():
+        log("openWakeWord: nicht installiert (.venv-oww/wake_oww.py fehlt) — übersprungen")
+        return
+    cmd = [str(exe), str(script), "--model", model,
+           "--threshold", os.environ.get("PI_WAKE_OWW_THRESHOLD", "0.5"),
+           "--cooldown", os.environ.get("PI_WAKE_OWW_COOLDOWN", "2")]
+    if args.device is not None:
+        cmd += ["--device", str(args.device)]
+    try:
+        errf = open(LOGS / "wake_oww.err", "a")
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errf)
+        log(f"openWakeWord: lokaler Wecker gestartet (PID {proc.pid}, Modell {model})")
+    except Exception as e:
+        log(f"openWakeWord Start fehlgeschlagen: {e}")
+
+
 # --------------------------------------------------------------------------
 # pi RPC
 # --------------------------------------------------------------------------
@@ -300,6 +321,8 @@ class WakeGate:
         self.lang_check = _env_bool("PI_GATE_LANG_CHECK", True)
         self.until = 0.0
         self.lock = threading.Lock()
+        self._wake_file = HERE / "runtime" / "wake.ts"
+        self._last_wake_seen = 0.0
 
     def enabled(self) -> bool:
         return self.mode != "off"
@@ -311,6 +334,22 @@ class WakeGate:
             return f"Intent Gate: Weckwort {self.variants} — jede Äußerung braucht das Weckwort"
         return (f"Intent Gate: Weckwort {self.variants} — danach {self.window:.0f}s offen "
                 f"(nächster Satz verlängert)")
+
+    def _consume_external_wake(self) -> bool:
+        """openWakeWord (lokaler Wecker) schreibt runtime/wake.ts -> Fenster oeffnen."""
+        try:
+            ts = float(self._wake_file.read_text().strip())
+        except Exception:
+            return False
+        if ts <= self._last_wake_seen:
+            return False
+        self._last_wake_seen = ts
+        if time.time() - ts > 15:
+            return False
+        with self.lock:
+            self.until = max(self.until, time.time() + self.window)
+        log(f"Gate: openWakeWord hat geweckt — Fenster {self.window:.0f}s offen")
+        return True
 
     def _match(self, norm: str) -> tuple[int, int]:
         """Position des Weckworts in den normierten Tokens -> (start, ende) oder (-1, -1)."""
@@ -346,6 +385,7 @@ class WakeGate:
         """(durchlassen?, Text für pi, Grund)."""
         if not self.enabled():
             return True, text, "gate-aus"
+        self._consume_external_wake()
         norm = _norm(text)
         start, end = self._match(norm)
         now = time.time()
@@ -719,6 +759,8 @@ def main() -> None:
             else:
                 stop_widget()
                 log("Widget aus (PI_VOICE_WIDGET=false)")
+    if not args.audio_file and _env_bool("PI_WAKE_OWW", True):
+        spawn_wake_oww(args)
 
     engine = (args.engine or os.environ.get("PI_STT_ENGINE") or "deepgram").strip().lower()
     if engine not in ("soniox", "deepgram"):

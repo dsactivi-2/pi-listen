@@ -6,3 +6,6 @@ __pycache__/
 widget/pi-voice-panel
 .DS_Store
 .env
+runtime/
+models/
+.venv-oww/

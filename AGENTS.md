@@ -68,6 +68,14 @@ Alle Deepgram-Parameter kommen aus `DEEPGRAM_*`-ENV (siehe README-Tabelle). Wich
 - Credential: TypeSafe direkt (`TYPESAFE_API_KEY` in `.env`) über `~/.pi/agent/cua.json` (`jevApiKey` = `!printf %s "$TYPESAFE_API_KEY"`). `AI_GATEWAY_API_KEY` und `CUA_JEV_CLASSIFIER=workers-ai` sind bewusst leer (401/402).
 - `setup-jev.sh` patcht cua-core `jev.js` (URL `api.typesafe.ai/v1/systemone`, Modell `jev-latest`) — nach pi-Updates erneut ausführen.
 
+## Lokaler Wecker (openWakeWord)
+
+- `wake_oww.py` (eigene `.venv-oww`, py3.12) liest `mi_chunks` via `pi_listen.mic_chunks`, ONNX-Modell `hey_jarvis` (Modelle: alexa|hey_mycroft|hey_jarvis|hey_rhasspy), threshold 0.5.
+- Trigger: schreibt `runtime/wake.ts`; `WakeGate._consume_external_wake()` öffnet das Fenster (120 s) beim nächsten `decide()`.
+- `PI_WAKE_WORD` enthält auch `hey jarvis`-Varianten → Deepgram-Transkript kann dasselbe Weckwort erkennen und entfernen; Deepgram bekommt die Varianten als `keyterm`.
+- Kein „Pi"-Modell vortrainiert; Custom = Training bzw. Picovoice AccessKey nötig.
+- Stop: `stop.sh` killt Listener-Kinder (wake_oww ist direktes Kind; beendet seinen ffmpeg per SIGTERM-Handler).
+
 ## Konventionen
 
 - Deutsch in Kommentaren/Logs, Logzeilen `HH:MM:SS …`.

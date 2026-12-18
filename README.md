@@ -114,3 +114,22 @@ PI_GATE_NOTIFY_REJECT=false # verworfene Sätze als Notification anzeigen
 - `wake`: jede Äußerung braucht das Weckwort; `off`: alles geht an pi.
 - Deepgram: Weckwort-Varianten werden zusätzlich als `keyterm` gepromptet (sonst schluckt es kurze Wörter wie „Pi").
 - **Deepgram hat keine eingebaute Wake-Word-Erkennung** — die Schranke ist clientseitig (Transkript-Prüfung nach dem Erkennen).
+
+## Lokaler Wecker: openWakeWord (parallel, offline)
+
+`wake_oww.py` läuft in `.venv-oww` (Python 3.12, `openwakeword` + onnxruntime) neben dem Listener,
+hört über ein eigenes ffmpeg-Mikro (Auto-Follow) und erkennt das Weckwort **lokal** (ONNX, ~80-ms-Frames):
+
+```
+PI_WAKE_OWW=true                 # default: lokaler Wecker an
+PI_WAKE_OWW_MODEL=hey_jarvis     # vortrainiert: alexa | hey_mycroft | hey_jarvis | hey_rhasspy
+PI_WAKE_OWW_THRESHOLD=0.5
+PI_WAKE_OWW_COOLDOWN=2
+```
+
+- Bei Erkennung schreibt `wake_oww.py` einen Zeitstempel nach `runtime/wake.ts`; der `WakeGate` öffnet
+  beim nächsten Transkript das Fenster (120 s) und loggt `Gate: openWakeWord hat geweckt …`.
+- Weckwort-Varianten in `PI_WAKE_WORD` (inkl. `hey jarvis`, …) werden im Deepgram-Transkript erkannt/entfernt
+  und als `keyterm` gepromptet — so wirkt der Weck-Weg auch, wenn openWakeWord das Wort nicht erkennt.
+- **Kein fertiges Modell für „Pi"**: openWakeWord bringt nur englische Weckwörter mit. Für „Hey Pi" bräuchte es
+  Custom-Training resp. Porcupine (Picovoice AccessKey + Console). Für Tests: `wake_oww.py --audio-file x.pcm`.
