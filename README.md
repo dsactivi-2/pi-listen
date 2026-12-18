@@ -20,3 +20,32 @@ PI_VOICE_WIDGET=false    # kein Panel (laufendes wird beendet)
 ```
 
 Nach Änderung: `./stop.sh && ./start.sh`. (Umgebungsvariable schlägt `.env`.)
+
+## STT-Engine wechseln (Soniox ⇄ Deepgram)
+
+In `~/pi-listen/.env`:
+
+```
+PI_STT_ENGINE=soniox     # oder: deepgram  — genau EINE Engine läuft (exklusiv)
+```
+
+Wechsel: `./stop.sh && ./start.sh`. Log zeigt `STT-Engine: … (exklusiv …)`.
+
+**Deepgram-Zusatzfunktionen** (alle über `.env`):
+`DEEPGRAM_MODEL=nova-3-general` (Deutsch) · `DEEPGRAM_SMART_FORMAT`, `DEEPGRAM_PUNCTUATE`,
+`DEEPGRAM_DIARIZE`, `DEEPGRAM_NUMERALS` (true/false) · `DEEPGRAM_ENDPOINTING=300` (ms) ·
+`DEEPGRAM_UTTERANCE_END_MS=1000` · `DEEPGRAM_KEYWORDS=Begriff:3,…` (optional).
+
+## Decision-Modelle (Cloudflare / Gateway)
+
+Für die JEV-Target-Erkennung in pi-cua (cua-driver) — in `.env`:
+
+```
+CLOUDFLARE_ACCOUNT_ID=…
+CLOUDFLARE_API_KEY=…          # API-Token (Bearer)
+CUA_JEV_CLASSIFIER=workers-ai # optional: Workers AI statt Vercel AI Gateway
+AI_GATEWAY_API_KEY=…          # Alternative (Vercel AI Gateway JEV)
+```
+
+Der Listener lädt `.env` in seine Umgebung → das pi-RPC-Kind erbt die Variablen.
+`.env` ist lokal (chmod 600) und in `.gitignore`; Vorlage: **`.env.example`**.

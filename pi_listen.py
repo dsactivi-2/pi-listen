@@ -360,12 +360,161 @@ def file_chunks(path: str, realtime: bool = True):
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
+def run_soniox(args, state: dict, lock: threading.Lock, flush, stop_timer: threading.Event) -> None:
+    """Soniox Realtime STT (stt-rt-v6) — Endpoint Detection liefert <end>-Token."""
+    key = load_soniox_key()
+    from soniox import SonioxClient
+    from soniox.types import RealtimeSTTConfig
+
+    model = args.model or os.environ.get("SONIOX_MODEL") or "stt-rt-v6"
+    client = SonioxClient(api_key=key)
+    cfg = RealtimeSTTConfig(
+        model=model,
+        audio_format="pcm_s16le",
+        sample_rate=16000,
+        num_channels=1,
+        language_hints=[args.lang],
+        enable_endpoint_detection=True,
+    )
+    with client.realtime.stt.connect(config=cfg) as session:
+        chunks = file_chunks(args.audio_file, realtime=not args.no_realtime_file) if args.audio_file else mic_chunks(args.device)
+        threading.Thread(target=lambda: session.send_bytes(chunks, finish=args.audio_file is not None), daemon=True).start()
+        log(f"Soniox verbunden ({model}) — lausche …")
+        for event in session.receive_events():
+            if getattr(event, "error_code", None):
+                log(f"Soniox Fehler: {event.error_code} {event.error_message}")
+            for tok in (getattr(event, "tokens", None) or []):
+                text = tok.text
+                if tok.is_final:
+                    if text.strip() == "<end>":
+                        flush("end")
+                    else:
+                        with lock:
+                            state["buf"].append(text)
+                            state["last_final"] = time.time()
+                else:
+                    state["partial"] = text
+            if getattr(event, "finished", False):
+                log("Soniox Session beendet")
+                break
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "on")
+
+
+def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: threading.Event) -> None:
+    """Deepgram Live-STT (nova-3) inkl. Zusatzfunktionen: smart_format, punctuate,
+    diarize, numerals, interim_results, vad_events, endpointing, utterance_end_ms, keywords."""
+    import asyncio
+    from urllib.parse import urlencode
+    import websockets
+
+    key = os.environ.get("DEEPGRAM_API_KEY", "").strip()
+    if not key:
+        raise SystemExit("DEEPGRAM_API_KEY fehlt (in ~/pi-listen/.env setzen)")
+    model = os.environ.get("DEEPGRAM_MODEL", "nova-3-general")
+    params: dict[str, str] = {
+        "model": model,
+        "language": args.lang,
+        "encoding": "linear16",
+        "sample_rate": "16000",
+        "channels": "1",
+        "interim_results": "true",
+        "smart_format": "true" if _env_bool("DEEPGRAM_SMART_FORMAT", True) else "false",
+        "punctuate": "true" if _env_bool("DEEPGRAM_PUNCTUATE", True) else "false",
+        "diarize": "true" if _env_bool("DEEPGRAM_DIARIZE", True) else "false",
+        "numerals": "true" if _env_bool("DEEPGRAM_NUMERALS", True) else "false",
+        "vad_events": "true",
+        "endpointing": os.environ.get("DEEPGRAM_ENDPOINTING", "300"),
+        "utterance_end_ms": os.environ.get("DEEPGRAM_UTTERANCE_END_MS", "1000"),
+    }
+    kws = os.environ.get("DEEPGRAM_KEYWORDS", "").strip()
+    if kws:
+        params["keywords"] = kws
+    url = "wss://api.deepgram.com/v1/listen?" + urlencode(params)
+
+    async def _run() -> None:
+        headers = {"Authorization": f"Token {key}"}
+        try:
+            cm = websockets.connect(url, additional_headers=headers, max_size=None, ping_interval=20)
+        except TypeError:
+            cm = websockets.connect(url, extra_headers=headers, max_size=None, ping_interval=20)
+        async with cm as ws:
+            loop = asyncio.get_running_loop()
+            q: asyncio.Queue = asyncio.Queue(maxsize=64)
+
+            def reader() -> None:
+                try:
+                    gen = file_chunks(args.audio_file, realtime=not args.no_realtime_file) if args.audio_file else mic_chunks(args.device)
+                    for b in gen:
+                        asyncio.run_coroutine_threadsafe(q.put(b), loop)
+                    asyncio.run_coroutine_threadsafe(q.put(None), loop)
+                except Exception as e:
+                    log(f"Audio-Reader Fehler: {e}")
+
+            threading.Thread(target=reader, daemon=True).start()
+            log(f"Deepgram verbunden ({model}) — lausche …")
+
+            async def sender() -> None:
+                while True:
+                    b = await q.get()
+                    if b is None:
+                        try:
+                            await ws.send(json.dumps({"type": "CloseStream"}))
+                        except Exception:
+                            pass
+                        return
+                    await ws.send(b)
+
+            stask = asyncio.create_task(sender())
+            try:
+                async for message in ws:
+                    try:
+                        ev = json.loads(message)
+                    except Exception:
+                        continue
+                    t = ev.get("type")
+                    if t == "Results":
+                        alts = (ev.get("channel") or {}).get("alternatives") or [{}]
+                        transcript = ((alts[0] or {}).get("transcript") or "").strip()
+                        if transcript:
+                            if ev.get("is_final"):
+                                with lock:
+                                    state["buf"].append(transcript + " ")
+                                    state["last_final"] = time.time()
+                                state["partial"] = ""
+                            else:
+                                state["partial"] = transcript
+                        if ev.get("speech_final"):
+                            flush("end")
+                    elif t == "UtteranceEnd":
+                        flush("end")
+                    elif t == "Error":
+                        log(f"Deepgram Fehler: {ev}")
+            except websockets.ConnectionClosed:
+                pass
+            finally:
+                stask.cancel()
+
+    try:
+        asyncio.run(_run())
+    except KeyboardInterrupt:
+        log("Abbruch (KeyboardInterrupt)")
+    finally:
+        log("Deepgram Session beendet")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--audio-file", help="PCM s16le 16k mono Datei statt Mikro (Test)")
     ap.add_argument("--no-realtime-file", action="store_true", help="Datei ohne Throttle einspeisen")
     ap.add_argument("--device", default=None, help="AVFoundation Audio-Geraeteindex (default: automatisch = System-Default-Input)")
-    ap.add_argument("--model", default="stt-rt-v6")
+    ap.add_argument("--engine", default=None, help="STT-Engine: soniox | deepgram (default: ENV PI_STT_ENGINE oder soniox)")
+    ap.add_argument("--model", default=None, help="Soniox-Modell (default SONIOX_MODEL oder stt-rt-v6)")
     ap.add_argument("--lang", default="de")
     ap.add_argument("--silence-flush", type=float, default=1.5, help="Flush nach X s ohne neue finale Tokens")
     ap.add_argument("--no-pi", action="store_true", help="nur STT, kein pi")
@@ -388,19 +537,10 @@ def main() -> None:
                 stop_widget()
                 log("Widget aus (PI_VOICE_WIDGET=false)")
 
-    key = load_soniox_key()
-    from soniox import SonioxClient
-    from soniox.types import RealtimeSTTConfig
-
-    client = SonioxClient(api_key=key)
-    cfg = RealtimeSTTConfig(
-        model=args.model,
-        audio_format="pcm_s16le",
-        sample_rate=16000,
-        num_channels=1,
-        language_hints=[args.lang],
-        enable_endpoint_detection=True,
-    )
+    engine = (args.engine or os.environ.get("PI_STT_ENGINE") or "soniox").strip().lower()
+    if engine not in ("soniox", "deepgram"):
+        raise SystemExit(f"Ungültige PI_STT_ENGINE: {engine!r} (erlaubt: soniox | deepgram)")
+    log(f"STT-Engine: {engine} (exklusiv — die andere ist aus)")
 
     lock = threading.Lock()
     state = {"buf": [], "last_final": 0.0, "partial": ""}
@@ -439,31 +579,10 @@ def main() -> None:
     t.start()
 
     try:
-        with client.realtime.stt.connect(config=cfg) as session:
-            if args.audio_file:
-                chunks = file_chunks(args.audio_file, realtime=not args.no_realtime_file)
-            else:
-                chunks = mic_chunks(args.device)
-            threading.Thread(target=lambda: session.send_bytes(chunks, finish=args.audio_file is not None),
-                             daemon=True).start()
-            log("Soniox verbunden — lausche …")
-            for event in session.receive_events():
-                if getattr(event, "error_code", None):
-                    log(f"Soniox Fehler: {event.error_code} {event.error_message}")
-                for tok in (getattr(event, "tokens", None) or []):
-                    text = tok.text
-                    if tok.is_final:
-                        if text.strip() == "<end>":
-                            flush("end")
-                        else:
-                            with lock:
-                                state["buf"].append(text)
-                                state["last_final"] = time.time()
-                    else:
-                        state["partial"] = text
-                if getattr(event, "finished", False):
-                    log("Soniox Session beendet")
-                    break
+        if engine == "soniox":
+            run_soniox(args, state, lock, flush, stop_timer)
+        else:
+            run_deepgram(args, state, lock, flush, stop_timer)
     except KeyboardInterrupt:
         log("Abbruch (KeyboardInterrupt)")
     finally:
