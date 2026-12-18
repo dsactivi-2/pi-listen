@@ -200,6 +200,8 @@ $EDITOR .env          # DEEPGRAM_API_KEY + TYPESAFE_API_KEY eintragen
 - **Autostart:** LaunchAgents `de.activi.pilisten` (Listener) und `de.activi.cuadaemon` (CUA-Daemon mit Chrome-Grant) in `~/Library/LaunchAgents`, Start beim Login.
 - **Logs:** `logs/listen.log`, `errors.log`, `daemon.out` (Rotation bei 10 MB, 3 Backups), `logs/pi-events.jsonl` (Rotation bei 50 MB, 3 Backups; `PI_LOG_MAX_BYTES`, `PI_EVENTS_MAX_BYTES`, `PI_LOG_BACKUPS`).
 - **Update:** `./scripts/update.sh` (pull, pi-Erweiterungen, cua-driver, install.sh, Tests) · **Versionen:** `./scripts/versions.sh` → [docs/VERSIONEN.md](docs/VERSIONEN.md)
+- **Computer History:** aktiviert (`--experimental-history` im Daemon; verschlüsselt, metadata-only, 7 Tage/100 MiB, Key in macOS Keychain).
+- **S3-Backup:** `./scripts/backup-s3.sh` (täglich 03:30 per LaunchAgent `de.activi.s3backup`), konfiguriert über `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT_URL`, `S3_INCLUDE_SESSIONS`, `S3_EXTRA_PATHS` + AWS-Credentials in `.env` oder `~/.aws`.
 
 `install.sh` ist idempotent und richtet ein: Homebrew-Pakete (`ffmpeg`, `python@3.12`), `pi` + `pi-cua`,
 `.venv`, `.venv-oww`, CUA-Python-SDK (`~/.venvs/cua-driver`), Widget-Build, Projektprofil + Alias

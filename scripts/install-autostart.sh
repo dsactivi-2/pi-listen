@@ -33,9 +33,31 @@ PLIST
 write_plist de.activi.pilisten "$REPO/scripts/launchd-pilisten.sh" "$REPO/logs/launchd-pilisten"
 write_plist de.activi.cuadaemon "$REPO/scripts/launchd-cuadaemon.sh" "$REPO/logs/launchd-cuadaemon"
 
+# Tägliches S3-Backup (Logs, CUA-Aufnahmen, optional Sessions) — no-op wenn S3_BUCKET leer.
+cat > "$AGENTS/de.activi.s3backup.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>de.activi.s3backup</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>-lc</string><string>exec "$REPO/scripts/backup-s3.sh"</string></array>
+  <key>WorkingDirectory</key><string>$REPO</string>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>30</integer></dict>
+  <key>RunAtLoad</key><false/>
+  <key>KeepAlive</key><false/>
+  <key>StandardOutPath</key><string>$REPO/logs/launchd-s3backup.out</string>
+  <key>StandardErrorPath</key><string>$REPO/logs/launchd-s3backup.err</string>
+</dict>
+</plist>
+PLIST
+echo "geschrieben: $AGENTS/de.activi.s3backup.plist"
+
 # Bestehende Instanzen sauber beenden, damit keine Doppel-Listener entstehen.
 launchctl bootout "gui/$UID_NUM/de.activi.pilisten" 2>/dev/null || true
 launchctl bootout "gui/$UID_NUM/de.activi.cuadaemon" 2>/dev/null || true
+launchctl bootout "gui/$UID_NUM/de.activi.s3backup" 2>/dev/null || true
 if [ -f "$REPO/listen.pid" ] && kill -0 "$(cat "$REPO/listen.pid")" 2>/dev/null; then
   (cd "$REPO" && ./stop.sh) >/dev/null 2>&1 || true
   sleep 1
@@ -47,6 +69,7 @@ fi
 
 launchctl bootstrap "gui/$UID_NUM" "$AGENTS/de.activi.pilisten.plist"
 launchctl bootstrap "gui/$UID_NUM" "$AGENTS/de.activi.cuadaemon.plist"
+launchctl bootstrap "gui/$UID_NUM" "$AGENTS/de.activi.s3backup.plist"
 sleep 3
 
 echo "--- Status ---"
