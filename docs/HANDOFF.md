@@ -7,7 +7,8 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 → cua-driver (Desktop) / bash (API)**. Kein Hermes, kein TTS.
 
 - Repo: `~/pi-listen` · GitHub: `https://github.com/dsactivi-2/pi-listen` (public, seit 2026-12-18 getrennt von `sena-dive`)
-- Altes Repo `dsactivi-2/sena-dive`: nur noch Altstand (nicht mehr `origin`); CUA-Driver-Konfiguration liegt außerhalb unter `~/AI Agent runs/pi/cua` / `setup-jev.sh` bleibt Integrationsskript dieses Repos
+- Altes Repo `dsactivi-2/sena-dive`: nur noch Altstand (nicht mehr `origin`) — kann archiviert/gelöscht werden.
+- CUA gehört zum Projekt: `.pi/settings.json` deklariert `npm:@edlsh/pi-cua` (Desktop-Tools); `setup-jev.sh` patcht `@edlsh/cua-core` (JEV/TypeSafe). Die CUA-App selbst ist `/Applications/CuaDriver.app`.
 - `main` ist geschützt (Ruleset `main protection`: deletion, non_fast_forward, pull_request mit
   Thread-Resolution, `required_linear_history`, required status check `tests`) → nur Branch+PR+Squash.
 - CI: `.github/workflows/ci.yml` → Job `tests` (py_compile, `bash -n`, WakeGate-Unittests, Swift-Build,
