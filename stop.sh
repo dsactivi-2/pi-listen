@@ -8,3 +8,4 @@ if [ -f listen.pid ]; then
 else
   echo "kein listen.pid"
 fi
+pkill -x pi-voice-panel 2>/dev/null || true

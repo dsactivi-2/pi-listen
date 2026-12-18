@@ -1,0 +1,50 @@
+# AGENTS.md — pi-listen
+
+## Was das ist
+
+Live-Voice-Bridge für pi: **Mikrofon → Soniox Realtime STT (`stt-rt-v6`, de) →
+finaler Satz (`<end>`-Token) → `pi --mode rpc` → pi handelt** mit seinen Tools
+(cua-driver/desktop_*, bash, Dateien). Kein Hermes, kein TTS.
+
+## Aufbau
+
+| Datei | Zweck |
+|---|---|
+| `pi_listen.py` | Bridge: ffmpeg-Mikro → Soniox-WS → Prompt an pi-RPC; startet optional das Widget |
+| `start.sh` / `stop.sh` | Daemon-Start/Stopp (PID in `listen.pid`; stoppt auch Kinder + Widget) |
+| `.env` | Konfiguration: `PI_VOICE_WIDGET=true\|false` |
+| `widget/` | `pi-voice-widget`: AppKit-Schwebepanel (immer vorn), liest die RPC-pi-Session (JSONL) → zeigt DU (blau) / PI (grün) live |
+| `logs/` | `listen.log` (Transkript + pi-Aktionen), `daemon.out`, `pi-events.jsonl` — nicht in git |
+| `.venv/` | Python-Umgebung mit `soniox`-SDK — nicht in git |
+| `/Users/Shared/pi-voice/AGENTS.md` | Kontext der Voice-pi-Session (cwd von pi RPC): Deutsch, direkt handeln, destruktive Aktionen vorher fragen |
+
+## Betrieb
+
+```bash
+./start.sh                     # startet Listener (Mikro auto = System-Default)
+./stop.sh                      # stoppt Listener, ffmpeg, pi-RPC, Widget
+tail -f logs/listen.log        # Live-Log: STT [end]: … / pi sagt: …
+.venv/bin/python pi_listen.py --audio-file /tmp/vt.pcm   # Test ohne Mikro (PCM s16le 16k mono)
+.venv/bin/python pi_listen.py --device 2                 # Mikro-Index erzwingen
+```
+
+## Wichtige Details
+
+- **Mikrofon:** Default = System-Standardeingabe (Name aus `system_profiler SPAudioDataType`
+  → ffmpeg-AVFoundation-Index). Nie blind Index 0 — Geräte-Reihenfolge ändert sich
+  (AirPods/Teams Audio)!
+- **Soniox:** Key aus `~/.config/soniox/env` (`SONIOX_API_KEY`), `RealtimeSTTConfig(model="stt-rt-v6",
+  audio_format="pcm_s16le", sample_rate=16000, num_channels=1, language_hints=["de"],
+  enable_endpoint_detection=True)`. `<end>`-Token → flush; Fallback nach 1.5 s Stille.
+- **pi-RPC:** `pi --mode rpc` (cwd `/Users/Shared/pi-voice`). Prompt = `{"type":"prompt","message":…}`;
+  läuft pi schon → `streamingBehavior: "steer"`. `agent_settled` = fertig. Session-Datei via `get_state` → `sessionFile`.
+- **Widget:** wird bei `PI_VOICE_WIDGET=true` automatisch mit der `sessionFile` des RPC-pi gestartet;
+  bei `false` wird ein laufendes Panel beendet (pkill `pi-voice-panel`).
+  Session-Dateien: `~/.pi/agent/sessions/--Users-Shared-pi-voice--/*.jsonl`.
+
+## Konventionen
+
+- Deutsch in Kommentaren/Logs, Logzeilen `HH:MM:SS …`.
+- Keine Secrets ins Git (`.venv`, `logs`, `listen.pid`, Binaries sind ignoriert).
+- Tests: `--audio-file` (z. B. via macOS `say` + ffmpeg erzeugt) und Live wie in `README.md` beschrieben.
+- Widget-Änderungen: `widget/build.sh` (swiftc, kein Xcode-Projekt), danach `./start.sh`.

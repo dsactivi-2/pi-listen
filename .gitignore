@@ -3,3 +3,5 @@ logs/
 listen.pid
 __pycache__/
 *.pyc
+widget/pi-voice-panel
+.DS_Store

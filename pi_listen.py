@@ -61,6 +61,49 @@ def load_soniox_key() -> str:
     raise SystemExit("SONIOX_API_KEY nicht gefunden")
 
 
+def load_dotenv() -> None:
+    """Projekt-.env laden (KEY=VALUE); vorhandene Umgebungsvariablen haben Vorrang."""
+    p = HERE / ".env"
+    if not p.exists():
+        return
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+WIDGET_DIR = HERE / "widget"
+
+
+def widget_enabled() -> bool:
+    return os.environ.get("PI_VOICE_WIDGET", "true").strip().lower() in ("1", "true", "yes", "on")
+
+
+def stop_widget() -> None:
+    subprocess.run(["pkill", "-x", "pi-voice-panel"], capture_output=True)
+
+
+def start_widget(session_file: str) -> None:
+    exe = WIDGET_DIR / "pi-voice-panel"
+    if not exe.exists():
+        log("Widget-Binary fehlt – baue ...")
+        r = subprocess.run([str(WIDGET_DIR / "build.sh")], cwd=str(WIDGET_DIR),
+                           capture_output=True, text=True, timeout=180)
+        if r.returncode != 0 or not exe.exists():
+            log(f"Widget-Build fehlgeschlagen: {(r.stderr or '')[-200:]}")
+            return
+    stop_widget()
+    time.sleep(0.3)
+    subprocess.Popen([str(exe), session_file or ""], cwd=str(WIDGET_DIR),
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    log(f"Widget gestartet (Session: {session_file})")
+
+
 # --------------------------------------------------------------------------
 # pi RPC
 # --------------------------------------------------------------------------
@@ -73,6 +116,7 @@ class PiRPC:
         self._pending: dict[str, threading.Event] = {}
         self._results: dict[str, dict] = {}
         self._reader = None
+        self.session_file: str | None = None
         self._evf = open(EVENTS_FILE, "a", encoding="utf-8")
 
     def _pi_bin(self) -> str:
@@ -92,6 +136,28 @@ class PiRPC:
         )
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
+        res = self._request("init-state", {"id": "init-state", "type": "get_state"}, timeout=8.0)
+        if res and res.get("success"):
+            self.session_file = (res.get("data") or {}).get("sessionFile")
+            log(f"pi Session: {self.session_file}")
+        else:
+            log(f"pi get_state fehlgeschlagen: {res}")
+
+    def _request(self, rid: str, payload: dict, timeout: float = 5.0):
+        assert self.proc and self.proc.stdin
+        ev = threading.Event()
+        self._pending[rid] = ev
+        try:
+            self.proc.stdin.write(json.dumps(payload) + "\n")
+            self.proc.stdin.flush()
+        except Exception as e:
+            log(f"pi stdin Fehler: {e}")
+            self._pending.pop(rid, None)
+            return None
+        ev.wait(timeout)
+        res = self._results.pop(rid, None)
+        self._pending.pop(rid, None)
+        return res
 
     def _read_loop(self) -> None:
         assert self.proc and self.proc.stdout
@@ -264,6 +330,7 @@ def main() -> None:
     ap.add_argument("--no-pi", action="store_true", help="nur STT, kein pi")
     args = ap.parse_args()
 
+    load_dotenv()
     if not args.audio_file and args.device is None:
         args.device, devname = detect_input_device()
         log(f"Mikrofon (System-Default): {devname} [Index {args.device}]")
@@ -273,6 +340,12 @@ def main() -> None:
     pi = None if args.no_pi else PiRPC()
     if pi:
         pi.start()
+        if not args.audio_file:
+            if widget_enabled():
+                start_widget(pi.session_file or "")
+            else:
+                stop_widget()
+                log("Widget aus (PI_VOICE_WIDGET=false)")
 
     key = load_soniox_key()
     from soniox import SonioxClient
