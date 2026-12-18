@@ -391,6 +391,7 @@ nur für dieses Projekt und wird mit dem Repo committet:
 | `.pi/extensions/` | eigene Projekt-Extensions (optional) |
 | `.pi/prompts/` | eigene Slash-Prompt-Templates (optional) |
 
+- **CUA/Desktop:** Prüfskript `python3 scripts/cua-check.py` (nur Lesetests); für Browser-Bindung an eingeloggtes Chrome-Profil Daemon mit Grant starten: `./scripts/cua-daemon.sh` (sonst `browser_prepare existing_profile` → `browser_consent_required`). Python-SDK optional unter `~/.venvs/cua-driver`.
 - **CUA/Desktop:** Das Projektprofil lädt das Paket `npm:@edlsh/pi-cua` (Desktop-Tools `desktop_observe`, `desktop_act`, `desktop_driver`); `setup-jev.sh` patcht `@edlsh/cua-core` für JEV (TypeSafe). Die CUA-Driver-App liegt unter `/Applications/CuaDriver.app` (`~/.local/bin/cua-driver`).
 - **Start:** `cd ~/pi-listen && ./pi-profile.sh` (oder einfach `pi` im Repo). `--agent-dir` ist nicht nötig;
   Auth/Sessions/globales Modell bleiben in `~/.pi/agent` (Secrets nie ins Repo).

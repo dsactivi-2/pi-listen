@@ -153,7 +153,12 @@ def main() -> int:
 
     # 4) Integration
     integ = {}
-    integ["python_sdk"] = "installiert" if run([sys.executable, "-c", "import cua_driver"])[0] == 0 else "FEHLT"
+    venv_py = os.path.expanduser("~/.venvs/cua-driver/bin/python")
+    if os.path.exists(venv_py):
+        rc, out, _ = run([venv_py, "-c", "import importlib.metadata as m; print(m.version('cua-driver'))"])
+        integ["python_sdk"] = out.strip() if rc == 0 and out.strip() else "FEHLT"
+    else:
+        integ["python_sdk"] = "installiert" if run([sys.executable, "-c", "import cua_driver"])[0] == 0 else "FEHLT"
     for label, p in [("pi_cua_global", "~/.pi/agent/npm/node_modules/@edlsh/pi-cua/package.json"),
                      ("cua_core_global", "~/.pi/agent/npm/node_modules/@edlsh/cua-core/package.json"),
                      ("pi_cua_project", "~/AI Agent runs/pi/cua/.pi/npm/node_modules/@edlsh/pi-cua/package.json")]:
@@ -173,6 +178,9 @@ def main() -> int:
     except Exception:
         integ["jev_patch"] = "FEHLT"
     integ["chrome"] = "da" if os.path.exists("/Applications/Google Chrome.app") else "fehlt"
+    _, ps_out, _ = run(["ps", "-axo", "command="])
+    integ["browser_grant"] = "ja" if any("cua-driver serve" in l and "--grant existing-profile" in l for l in ps_out.splitlines()) else "nein (scripts/cua-daemon.sh)"
+    integ["chrome_running"] = "ja" if run(["pgrep", "-x", "Google Chrome"])[0] == 0 else "nein"
     report["integration"] = integ
 
     # 5) Tools bewerten
