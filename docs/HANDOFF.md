@@ -6,7 +6,8 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 → Intent Gate → Deepgram Live-STT (`nova-3-general`, de) → eigene pi-RPC-Instanz (headless)
 → cua-driver (Desktop) / bash (API)**. Kein Hermes, kein TTS.
 
-- Repo: `~/pi-listen` · GitHub: `https://github.com/dsactivi-2/sena-dive` (public)
+- Repo: `~/pi-listen` · GitHub: `https://github.com/dsactivi-2/pi-listen` (public, seit 2026-12-18 getrennt von `sena-dive`)
+- Altes Repo `dsactivi-2/sena-dive`: nur noch Altstand (nicht mehr `origin`); CUA-Driver-Konfiguration liegt außerhalb unter `~/AI Agent runs/pi/cua` / `setup-jev.sh` bleibt Integrationsskript dieses Repos
 - `main` ist geschützt (Ruleset `main protection`: deletion, non_fast_forward, pull_request mit
   Thread-Resolution, `required_linear_history`, required status check `tests`) → nur Branch+PR+Squash.
 - CI: `.github/workflows/ci.yml` → Job `tests` (py_compile, `bash -n`, WakeGate-Unittests, Swift-Build,
@@ -32,7 +33,7 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 2. Starte mit dem Projektprofil: `pi-listen` (Alias in `~/.local/bin`, von jedem Pfad aus; andere Repos: `pi-agent-init [--name ALIAS] [REPO]`) oder `cd ~/pi-listen && ./pi-profile.sh` (lädt `.pi/` automatisch: Skill,
    APPEND_SYSTEM, settings/packages). Einlesen: **AGENTS.md** (Regeln), **docs/DOKUMENTATION.md** (alles),
    **docs/EMPFEHLUNGEN.md** (Roadmap), **.pi/skills/pi-listen/SKILL.md** (Skill).
-3. Offene Aufgaben: `gh issue list -R dsactivi-2/sena-dive --state open`
+3. Offene Aufgaben: `gh issue list -R dsactivi-2/pi-listen --state open`
 4. Vor Änderung: Branch anlegen (`git checkout -b <typ/name>`), PR erstellen, CI abwarten
    (`gh pr checks <nr>`), Squash-Merge (`gh pr merge <nr> --squash --delete-branch`).
 5. Tests: siehe AGENTS.md / `docs/DOKUMENTATION.md` §11.
@@ -41,16 +42,16 @@ Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" 
 
 | # | Thema | Prio |
 |---|---|---|
-| [#5](https://github.com/dsactivi-2/sena-dive/issues/5) | Secrets rotieren (TypeSafe/Cloudflare — im Chat sichtbar) | **deine Aufgabe** |
-| [#6](https://github.com/dsactivi-2/sena-dive/issues/6) | Alert-Banner im Ernstfall prüfen (sichtbar/lesbar?) | mittel |
-| [#7](https://github.com/dsactivi-2/sena-dive/issues/7) | Bootstrap `install.sh` (venvs, Modelle, brew, setup-jev, .env, cua-config) | hoch |
-| [#8](https://github.com/dsactivi-2/sena-dive/issues/8) | ✅ 26 Unit-Tests + Smoke-Skript (`tests/smoke.sh`) | erledigt |
-| [#9](https://github.com/dsactivi-2/sena-dive/issues/9) | ✅ Aufräumen: Vosk-Modell entfernt, `widget/build.sh`-Echo gefixt | erledigt |
-| [#10](https://github.com/dsactivi-2/sena-dive/issues/10) | Log-Rotation (`logs/*.log`, `pi-events.jsonl`) | mittel |
-| [#11](https://github.com/dsactivi-2/sena-dive/issues/11) | Versionen pi/pi-cua/cua-driver in Doku + Update-Prozedur | klein |
-| [#12](https://github.com/dsactivi-2/sena-dive/issues/12) | Optional: wöchentlicher pip-audit-Cron | optional |
-| [#13](https://github.com/dsactivi-2/sena-dive/issues/13) | Optional: Dependabot für requirements*.txt | optional |
-| [#14](https://github.com/dsactivi-2/sena-dive/issues/14) | Optional: uv-Lock mit Hashes (Variante C) | optional |
+| [#5](https://github.com/dsactivi-2/pi-listen/issues/1) | Secrets rotieren (TypeSafe/Cloudflare — im Chat sichtbar) | **deine Aufgabe** |
+| [#6](https://github.com/dsactivi-2/pi-listen/issues/2) | Alert-Banner im Ernstfall prüfen (sichtbar/lesbar?) | mittel |
+| [#7](https://github.com/dsactivi-2/pi-listen/issues/3) | Bootstrap `install.sh` (venvs, Modelle, brew, setup-jev, .env, cua-config) | hoch |
+| [#8](https://github.com/dsactivi-2/pi-listen/issues/4) | ✅ 26 Unit-Tests + Smoke-Skript (`tests/smoke.sh`) | erledigt |
+| [#9](https://github.com/dsactivi-2/pi-listen/issues/5) | ✅ Aufräumen: Vosk-Modell entfernt, `widget/build.sh`-Echo gefixt | erledigt |
+| [#10](https://github.com/dsactivi-2/pi-listen/issues/6) | Log-Rotation (`logs/*.log`, `pi-events.jsonl`) | mittel |
+| [#11](https://github.com/dsactivi-2/pi-listen/issues/7) | Versionen pi/pi-cua/cua-driver in Doku + Update-Prozedur | klein |
+| [#12](https://github.com/dsactivi-2/pi-listen/issues/8) | Optional: wöchentlicher pip-audit-Cron | optional |
+| [#13](https://github.com/dsactivi-2/pi-listen/issues/9) | Optional: Dependabot für requirements*.txt | optional |
+| [#14](https://github.com/dsactivi-2/pi-listen/issues/10) | Optional: uv-Lock mit Hashes (Variante C) | optional |
 
 **Empfohlene Reihenfolge:** #9 → #8 → #7 → #6 → #10 → #11 → optional #12/#13/#14. #5 ist
 Nutzer-Aktion (Keys). **Nicht** Secrets aus `.env` ausgeben; `.env` bleibt gitignored.

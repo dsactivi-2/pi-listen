@@ -1,7 +1,7 @@
 # pi-listen — Projektdokumentation
 
 Stand: 2026-12-18 · Ausgangs-Commit: `4c2ece4` (Branch `main`)
-Remote: `https://github.com/dsactivi-2/sena-dive`
+Remote: `https://github.com/dsactivi-2/pi-listen`
 
 ---
 
@@ -238,7 +238,7 @@ Build: `widget/build.sh` (baut alle 3; Binaries in `.gitignore`). Listener start
 ```
 
 Git: Branch `main` (geschützt durch Ruleset „main protection": deletion, non_fast_forward,
-pull_request), Remote `https://github.com/dsactivi-2/sena-dive` (public).
+pull_request), Remote `https://github.com/dsactivi-2/pi-listen` (public).
 `.env` und `logs/`/`runtime/`/`.venv*`/`models/`/Binaries sind gitignored.
 
 ---
@@ -334,7 +334,7 @@ Das Antwort-Panel zeigt die letzte Antwort ~20 s; Verlauf im `pi-voice-panel`.
 
 - `.env` enthält **Secrets** (Deepgram, Soniox, TypeSafe, Cloudflare) → lokal chmod 600, **gitignored**.
   Vorlage `.env.example` ohne Werte.
-- Repo ist **public** (`dsactivi-2/sena-dive`): keine Secrets/Logs ins Git; `.gitignore` beachtet.
+- Repo ist **public** (`dsactivi-2/pi-listen`): keine Secrets/Logs ins Git; `.gitignore` beachtet.
 - Hinweis: Im Chatverlauf wurden u. a. TypeSafe-/Cloudflare-Keys einmal im Tool-Output sichtbar → bei
   Zweifel rotieren.
 - macOS-Berechtigungen: CuaDriver (Accessibility, Screen Recording), ffmpeg/Listener Mikrofon (TCC).

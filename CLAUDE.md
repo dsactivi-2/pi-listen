@@ -11,7 +11,7 @@ diese Datei verweist nur darauf.
 - Vollständige Doku: `docs/DOKUMENTATION.md`
 - Analyse & Roadmap: `docs/EMPFEHLUNGEN.md`
 - Übergabe/Stand: `docs/HANDOFF.md`
-- Offene Issues: `gh issue list -R dsactivi-2/sena-dive`
+- Offene Issues: `gh issue list -R dsactivi-2/pi-listen`
 - Skill: `.claude/skills/pi-listen/SKILL.md` (Symlink auf `.pi/skills/pi-listen/SKILL.md`)
 - Pi-Projektprofil: `.pi/` — Start im Repo mit `pi` oder `./pi-profile.sh`
 
