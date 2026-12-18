@@ -443,3 +443,9 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
   `./install.sh` inkl. Tests/Autostart). Danach JEV-Patch nicht vergessen — `install.sh` führt `setup-jev.sh` aus.
 - **Versionen:** `./scripts/versions.sh` zeigt Live-Stände; festgehalten in [`VERSIONEN.md`](VERSIONEN.md).
 
+
+
+## 15. Computer History & S3-Backup
+
+- **Computer History** ist im Daemon aktiviert (`scripts/launchd-cuadaemon.sh`: `serve --grant existing-profile --experimental-history`); Status: `cua-driver history status` (`enabled: true`, `health: ready`). Es speichert nur verschlüsselte Metadaten (Zeit, IDs, Tool, App, Ergebnis) — keine Screenshots, Texte, Argumente, Pfade, URLs. 7 Tage / 100 MiB, Key in der macOS-Keychain. Steuerung: `cua-driver history pause|resume|status|list|disable|delete --yes`.
+- **S3-Backup** (`scripts/backup-s3.sh`, LaunchAgent `de.activi.s3backup` täglich 03:30): synchronisiert `logs/` nach `s3://$S3_BUCKET/$S3_PREFIX/$HOST/logs/`, `~/cua-trajectories/` (Videos/Trajektorien) und optional `~/.pi/agent/sessions/` (`S3_INCLUDE_SESSIONS=0` deaktiviert); weitere Pfade per `S3_EXTRA_PATHS` (Doppelpunkt-getrennt). Konfiguration in `.env`: `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT_URL` (für S3-kompatible Anbieter wie Hetzner/R2/MinIO), `AWS_PROFILE` oder `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_DEFAULT_REGION`. Ohne `S3_BUCKET` ist der Lauf ein No-op. Bucket privat halten, Verschlüsselung/Versionierung aktivieren; `.env`/Secrets werden nie hochgeladen.
