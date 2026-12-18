@@ -186,3 +186,24 @@ GitHub Actions (`.github/workflows/ci.yml`, Job `tests`): py_compile, `bash -n`,
 - **`.pi/`** — Pi-Projektprofil: Skill, `APPEND_SYSTEM.md`, `settings.json` (projektgebundene Pakete/Skills/MCPs); Start: `cd ~/pi-listen && pi`, `./pi-profile.sh` oder **globaler Alias `pi-listen`** (`./install-agent-alias.sh [name]` legt ihn in `~/.local/bin` an)
 - **Andere Repos:** `pi-agent-init [--name ALIAS] [REPO]` legt dasselbe Muster dort an (idempotent; Skill-Starter + Alias)
 - **Doku:** `docs/DOKUMENTATION.md` · **Roadmap:** `docs/EMPFEHLUNGEN.md`
+
+
+## Neuer Mac (komplett einrichten)
+
+```bash
+git clone https://github.com/dsactivi-2/pi-listen.git ~/pi-listen
+cd ~/pi-listen && ./install.sh
+$EDITOR .env          # DEEPGRAM_API_KEY + TYPESAFE_API_KEY eintragen
+./start.sh
+```
+
+`install.sh` ist idempotent und richtet ein: Homebrew-Pakete (`ffmpeg`, `python@3.12`), `pi` + `pi-cua`,
+`.venv`, `.venv-oww`, CUA-Python-SDK (`~/.venvs/cua-driver`), Widget-Build, Projektprofil + Alias
+`pi-listen`, CUA Driver + MCP-Eintrag + JEV-Patch, Daemon mit Chrome-Grant, Tests.
+
+**Bewusst nicht im Git (macht man auf dem neuen Mac einmal selbst):**
+- `.env` mit Secrets (Deepgram-/Soniox-/TypeSafe-Keys) → aus `.env.example` anlegen und eintragen
+- pi-Anmeldung (`pi auth login <provider>` / `/login`) und `~/.pi/agent/auth.json`
+- macOS-Berechtigungen für CUA (`cua-driver permissions grant`: Bedienungshilfen + Bildschirmaufnahme)
+- Git/GitHub-Login (`gh auth login`), optional weitere persönliche MCP-Server (`rea`, `radius`)
+- alte Chats/Sessions, Logs, `.venv`-Binärdateien, CuaDriver.app, Chrome-Grant (wird vom Skript neu gesetzt)

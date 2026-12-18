@@ -407,3 +407,21 @@ nur für dieses Projekt und wird mit dem Repo committet:
   Eigene Skills/Extensions direkt unter `.pi/skills/` bzw. `.pi/extensions/` ablegen → vollständig im Git.
 - **Claude-Code:** `.claude/skills/pi-listen` ist ein Symlink auf `.pi/skills/pi-listen` (eine Quelle).
 - **Sessions:** bleiben in `~/.pi/agent/sessions` (nicht im Repo).
+
+
+## 13. Neuer Mac / Neuinstallation
+
+```bash
+git clone https://github.com/dsactivi-2/pi-listen.git ~/pi-listen
+cd ~/pi-listen && ./install.sh
+```
+
+`install.sh` prüft/installiert: Xcode CLT, Homebrew, `ffmpeg`, `python@3.12`, `pi` (npm),
+`.venv` (`requirements.txt`), `.venv-oww` (`requirements-oww.txt`), CUA-Python-SDK (`requirements-cua.txt`
+in `~/.venvs/cua-driver`), legt `logs/ runtime/ workspace/` an, kopiert `.env.example` → `.env` (nur wenn
+fehlt), baut die 3 Widgets, richtet Alias `pi-listen` ein, installiert `pi-cua` (User-Paket), trägt den
+MCP-Server `cua-driver` in `~/.pi/agent/mcp.json` ein, führt `setup-jev.sh` aus, startet den CUA-Daemon
+mit `--grant existing-profile` (wenn Rechte da sind) und lässt Unit-Tests + SDK-Import laufen.
+
+Einmalig menschlich (nicht im Git): Secrets in `.env`, pi-Login (`~/.pi/agent/auth.json`),
+CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche MCP-Server, alte Sessions.

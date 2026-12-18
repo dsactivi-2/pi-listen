@@ -38,7 +38,8 @@ Der Ausfall eben (Mikro-Index-Wechsel + hängender ffmpeg) hat gezeigt: Robusthe
    - ✅ `PI_ALERT_HIDE_S` in `.env`/`.env.example` aufgenommen.
 3. **Secrets rotieren**, die im Chat/Tool-Output sichtbar wurden (TypeSafe/Cloudflare-Keys). — ⬜ offen
 4. **Setup/Bootstrap script** (`install.sh`): venvs + pip + openWakeWord-Modelle + brew-Deps + setup-jev +
-   `.env`-Vorlage + cua-config setzen — reproduzierbarer Neuaufbau. — ⬜ offen
+   `.env`-Vorlage + cua-config setzen — reproduzierbarer Neuaufbau. — ✅ erledigt (`./install.sh`, idempotent;
+   inkl. CUA Driver/MCP/JEV/Python-SDK/Alias; Secrets & Berechtigungen bleiben einmalig menschlich).
 5. **Abhängigkeiten pinnen** — ✅ erledigt (`requirements.txt`, `requirements-oww.txt` aus `pip freeze`,
    pip-audit in CI). Offen: Versionen `pi`/`pi-cua`/`cua-driver` in Doku festhalten.
 6. **Aufräumen** — ✅ erledigt: `stop.sh` sauber, Watchdog; Vosk-Modell (91 MB, ungenutzt) entfernt,
