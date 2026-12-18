@@ -1,0 +1,5 @@
+.venv/
+logs/
+listen.pid
+__pycache__/
+*.pyc

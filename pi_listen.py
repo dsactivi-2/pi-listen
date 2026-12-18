@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Live-Voice-Bridge: Mikrofon -> Soniox Realtime STT -> pi RPC.
+
+- Hört per ffmpeg (AVFoundation) auf das Mikrofon (16 kHz, mono, s16le).
+- Streamt Audio zu Soniox (stt-rt-v6, Endpoint Detection -> <end>-Token).
+- Finale Tokens werden gesammelt; bei <end> (oder Stille-Fallback) geht der
+  Satz als prompt an eine laufende "pi --mode rpc"-Session.
+- Kein TTS, kein Hermes. pi liest/handelt selbst (cua-driver-Tools etc.).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOGS = HERE / "logs"
+LOGS.mkdir(exist_ok=True)
+LOG_FILE = LOGS / "listen.log"
+EVENTS_FILE = LOGS / "pi-events.jsonl"
+VOICE_CWD = Path("/Users/Shared/pi-voice")
+
+_log_lock = threading.Lock()
+
+
+def log(msg: str) -> None:
+    line = f"{time.strftime('%H:%M:%S')} {msg}"
+    with _log_lock:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        print(line, flush=True)
+
+
+def notify(title: str, text: str) -> None:
+    """macOS-Notification (sichtbares Feedback, da pi RPC headless ist)."""
+    try:
+        t = text.replace('"', "'").replace("\n", " ")[:220]
+        tt = title.replace('"', "'")
+        subprocess.run(["osascript", "-e", f'display notification "{t}" with title "{tt}"'],
+                       timeout=5, capture_output=True)
+    except Exception:
+        pass
+
+
+def load_soniox_key() -> str:
+    key = os.environ.get("SONIOX_API_KEY")
+    if key:
+        return key
+    envp = Path.home() / ".config/soniox/env"
+    if envp.exists():
+        for raw in envp.read_text().splitlines():
+            if raw.startswith("SONIOX_API_KEY="):
+                return raw.split("=", 1)[1].strip().strip('"').strip("'")
+    raise SystemExit("SONIOX_API_KEY nicht gefunden")
+
+
+# --------------------------------------------------------------------------
+# pi RPC
+# --------------------------------------------------------------------------
+class PiRPC:
+    def __init__(self) -> None:
+        self.proc = None
+        self.lock = threading.Lock()
+        self.busy = False
+        self._seq = 0
+        self._pending: dict[str, threading.Event] = {}
+        self._results: dict[str, dict] = {}
+        self._reader = None
+        self._evf = open(EVENTS_FILE, "a", encoding="utf-8")
+
+    def _pi_bin(self) -> str:
+        return shutil.which("pi") or "/Users/activi/.npm-global/bin/pi"
+
+    def start(self) -> None:
+        cmd = [self._pi_bin(), "--mode", "rpc"]
+        log(f"starte pi RPC: {' '.join(cmd)} (cwd={VOICE_CWD})")
+        self.proc = subprocess.Popen(
+            cmd,
+            cwd=str(VOICE_CWD),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _read_loop(self) -> None:
+        assert self.proc and self.proc.stdout
+        for line in self.proc.stdout:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except Exception:
+                log(f"pi raw: {line[:200]}")
+                continue
+            try:
+                self._evf.write(line + "\n")
+                self._evf.flush()
+            except Exception:
+                pass
+            t = ev.get("type")
+            if t == "response":
+                rid = ev.get("id")
+                evobj = self._pending.get(rid)
+                if evobj:
+                    self._results[rid] = ev
+                    evobj.set()
+            elif t == "agent_start":
+                self.busy = True
+            elif t == "agent_settled":
+                self.busy = False
+                log(f"pi: fertig (settled aborted={ev.get('aborted')})")
+            elif t == "tool_execution_start":
+                log(f"pi: tool {ev.get('toolName')}")
+            elif t == "tool_execution_end":
+                pass
+            elif t == "message_end":
+                msg = ev.get("message") or {}
+                if isinstance(msg, dict) and msg.get("role") == "assistant":
+                    content = msg.get("content")
+                    texts = []
+                    if isinstance(content, list):
+                        for c in content:
+                            if isinstance(c, dict) and c.get("type") == "text":
+                                texts.append(c.get("text", ""))
+                    elif isinstance(content, str):
+                        texts.append(content)
+                    txt = "".join(texts).strip()
+                    if txt:
+                        log(f"pi sagt: {txt[:300]}")
+                        notify("pi sagt", txt)
+
+    def prompt(self, text: str) -> bool:
+        if self.proc is None or self.proc.poll() is not None:
+            self.start()
+            time.sleep(1.0)
+        assert self.proc and self.proc.stdin
+        with self.lock:
+            self._seq += 1
+            rid = f"v{self._seq}"
+            ev = threading.Event()
+            self._pending[rid] = ev
+            msg = {"id": rid, "type": "prompt", "message": text}
+            if self.busy:
+                msg["streamingBehavior"] = "steer"
+            try:
+                self.proc.stdin.write(json.dumps(msg) + "\n")
+                self.proc.stdin.flush()
+            except Exception as e:
+                log(f"pi stdin Fehler: {e}")
+                return False
+        ev.wait(timeout=5.0)
+        res = self._results.pop(rid, None)
+        self._pending.pop(rid, None)
+        if res is None:
+            log("pi: keine Antwort auf prompt (timeout)")
+            return False
+        ok = bool(res.get("success"))
+        disp = (res.get("data") or {}).get("disposition")
+        if ok:
+            if disp in ("started",):
+                self.busy = True
+            log(f"pi prompt akzeptiert (disposition={disp})")
+        else:
+            log(f"pi prompt abgelehnt: {res}")
+        return ok
+
+
+# --------------------------------------------------------------------------
+# Audio (Mikro / Datei) -> PCM s16le 16k mono
+# --------------------------------------------------------------------------
+def detect_input_device() -> tuple[str, str]:
+    """Default-Eingabegerät des Systems ermitteln und auf ffmpeg-AVFoundation-Index mappen."""
+    name = None
+    try:
+        sp = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True, text=True, timeout=15).stdout
+        cur = None
+        for line in sp.splitlines():
+            stripped = line.strip()
+            if line.startswith("        ") and not line.startswith("            ") and stripped.endswith(":"):
+                cur = stripped[:-1]
+            elif "Default Input Device: Yes" in line and cur:
+                name = cur
+                break
+    except Exception:
+        pass
+    devs: dict[int, str] = {}
+    try:
+        p = subprocess.run(["ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
+                           capture_output=True, text=True, timeout=20)
+        in_audio = False
+        for line in ((p.stderr or "") + (p.stdout or "")).splitlines():
+            if "AVFoundation audio devices:" in line:
+                in_audio = True
+                continue
+            if in_audio:
+                m = re.search(r"\[(\d+)\]\s+(.*?)\s+\[uid:", line)
+                if m:
+                    devs[int(m.group(1))] = m.group(2).strip()
+    except Exception:
+        pass
+    if name:
+        for idx, nm in devs.items():
+            if nm.lower() == name.lower() or name.lower() in nm.lower() or nm.lower() in name.lower():
+                return str(idx), nm
+    if devs:
+        idx = sorted(devs)[0]
+        return str(idx), devs[idx]
+    return "0", "?"
+
+
+def mic_chunks(device: str):
+    cmd = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-f", "avfoundation", "-i", f":{device}",
+        "-ac", "1", "-ar", "16000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1",
+    ]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert p.stdout
+    try:
+        while True:
+            b = p.stdout.read(2048)
+            if not b:
+                break
+            yield b
+    finally:
+        try:
+            p.terminate()
+        except Exception:
+            pass
+
+
+def file_chunks(path: str, realtime: bool = True):
+    data = Path(path).read_bytes()
+    step = 2048
+    for i in range(0, len(data), step):
+        yield data[i:i + step]
+        if realtime:
+            time.sleep(step / 32000.0)  # 16 kHz * 2 bytes
+
+
+# --------------------------------------------------------------------------
+# Main
+# --------------------------------------------------------------------------
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--audio-file", help="PCM s16le 16k mono Datei statt Mikro (Test)")
+    ap.add_argument("--no-realtime-file", action="store_true", help="Datei ohne Throttle einspeisen")
+    ap.add_argument("--device", default=None, help="AVFoundation Audio-Geraeteindex (default: automatisch = System-Default-Input)")
+    ap.add_argument("--model", default="stt-rt-v6")
+    ap.add_argument("--lang", default="de")
+    ap.add_argument("--silence-flush", type=float, default=1.5, help="Flush nach X s ohne neue finale Tokens")
+    ap.add_argument("--no-pi", action="store_true", help="nur STT, kein pi")
+    args = ap.parse_args()
+
+    if not args.audio_file and args.device is None:
+        args.device, devname = detect_input_device()
+        log(f"Mikrofon (System-Default): {devname} [Index {args.device}]")
+    log("=" * 60)
+    log(f"pi_listen start (model={args.model}, audio={'file:'+args.audio_file if args.audio_file else 'mic:'+str(args.device)})")
+
+    pi = None if args.no_pi else PiRPC()
+    if pi:
+        pi.start()
+
+    key = load_soniox_key()
+    from soniox import SonioxClient
+    from soniox.types import RealtimeSTTConfig
+
+    client = SonioxClient(api_key=key)
+    cfg = RealtimeSTTConfig(
+        model=args.model,
+        audio_format="pcm_s16le",
+        sample_rate=16000,
+        num_channels=1,
+        language_hints=[args.lang],
+        enable_endpoint_detection=True,
+    )
+
+    lock = threading.Lock()
+    state = {"buf": [], "last_final": 0.0, "partial": ""}
+
+    def flush(reason: str) -> None:
+        if args.no_pi:
+            with lock:
+                if state["buf"]:
+                    state["buf"].clear()
+            return
+        with lock:
+            if not state["buf"]:
+                return
+            text = re.sub(r"\s+", " ", "".join(state["buf"])).strip()
+            state["buf"].clear()
+        if not text:
+            return
+        log(f"STT [{reason}]: {text}")
+        notify("🎤 STT", text)
+        assert pi is not None
+        ok = pi.prompt(text)
+        if not ok:
+            log("prompt nicht angenommen")
+
+    stop_timer = threading.Event()
+
+    def timer_loop() -> None:
+        while not stop_timer.is_set():
+            time.sleep(0.25)
+            with lock:
+                age = time.time() - state["last_final"]
+            if age > args.silence_flush:
+                flush("stille")
+
+    t = threading.Thread(target=timer_loop, daemon=True)
+    t.start()
+
+    try:
+        with client.realtime.stt.connect(config=cfg) as session:
+            if args.audio_file:
+                chunks = file_chunks(args.audio_file, realtime=not args.no_realtime_file)
+            else:
+                chunks = mic_chunks(args.device)
+            threading.Thread(target=lambda: session.send_bytes(chunks, finish=args.audio_file is not None),
+                             daemon=True).start()
+            log("Soniox verbunden — lausche …")
+            for event in session.receive_events():
+                if getattr(event, "error_code", None):
+                    log(f"Soniox Fehler: {event.error_code} {event.error_message}")
+                for tok in (getattr(event, "tokens", None) or []):
+                    text = tok.text
+                    if tok.is_final:
+                        if text.strip() == "<end>":
+                            flush("end")
+                        else:
+                            with lock:
+                                state["buf"].append(text)
+                                state["last_final"] = time.time()
+                    else:
+                        state["partial"] = text
+                if getattr(event, "finished", False):
+                    log("Soniox Session beendet")
+                    break
+    except KeyboardInterrupt:
+        log("Abbruch (KeyboardInterrupt)")
+    finally:
+        stop_timer.set()
+        flush("ende")
+
+
+if __name__ == "__main__":
+    main()
