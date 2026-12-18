@@ -73,8 +73,8 @@ def load_dotenv() -> None:
         k, v = line.split("=", 1)
         k = k.strip()
         v = v.strip().strip('"').strip("'")
-        if k and k not in os.environ:
-            os.environ[k] = v
+        if k:
+            os.environ[k] = v   # .env ist für den Listener authoritativ (überschreibt geerbte Shell-Werte)
 
 
 WIDGET_DIR = HERE / "widget"
@@ -142,6 +142,11 @@ class PiRPC:
             log(f"pi Session: {self.session_file}")
         else:
             log(f"pi get_state fehlgeschlagen: {res}")
+        jev = self._request("jev-on", {"id": "jev-on", "type": "prompt", "message": "/desktop jev on"}, timeout=10.0)
+        if jev and jev.get("success"):
+            log("JEV-Targeting: default ON (/desktop jev on)")
+        else:
+            log(f"JEV konnte nicht aktiviert werden: {jev}")
 
     def _request(self, rid: str, payload: dict, timeout: float = 5.0):
         assert self.proc and self.proc.stdin

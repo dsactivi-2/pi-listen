@@ -82,3 +82,17 @@ Sprachen werden also nicht automatisch erkannt, solange `PI_LANG=de` steht — f
 | `DEEPGRAM_NUMERALS` | true | `numerals` | Zahlen als Ziffern („neunhundert" → „900") |
 
 Finden sich in `.env` / `.env.example`; alle werden beim Verbinden geloggt (`Deepgram-Parameter: …`).
+
+## JEV Desktop-Targeting (default ON)
+
+Der Listener schickt nach dem Start automatisch `/desktop jev on` an die pi-RPC-Session →
+`desktop_act` akzeptiert `target: "Speichern-Button"` (Klassifikator wählt das Element aus dem
+Accessibility-Baum).
+
+**Credential-Situation:** Vercel AI Gateway (`AI_GATEWAY_API_KEY`) → 401, Cloudflare Workers AI
+(`CUA_JEV_CLASSIFIER=workers-ai`) → 402 (AI-Gateway-Guthaben leer). **TypeSafe direkt
+(`TYPESAFE_API_KEY`) funktioniert** (GETESTET: choice=richtig, ~0.35 s, 0.97 confidence).
+Deshalb: `setup-jev.sh` patcht `@edlsh/cua-core/dist/jev.js` auf
+`https://api.typesafe.ai/v1/systemone` + Modell `jev-latest` und legt
+`~/.pi/agent/cua.json` mit `"jevApiKey": "!printf %s \"$TYPESAFE_API_KEY\""` an.
+Nach `pi update` ggf. `./setup-jev.sh` erneut ausführen.

@@ -62,6 +62,12 @@ Alle Deepgram-Parameter kommen aus `DEEPGRAM_*`-ENV (siehe README-Tabelle). Wich
 - `PI_LANG` in `.env` (default `de`); `auto` → Soniox ohne `language_hints` + `enable_language_identification`, Deepgram `language=multi`. CLI `--lang` überschreibt.
 - Deutsch (`de`) ist die genauere Wahl — Auto-Detect nur für gemischte/andere Sprachen.
 
+## JEV
+
+- Default ON: `pi_listen` schickt beim Start `/desktop jev on` an die pi-RPC-Session (Extension-Command → disposition handled).
+- Credential: TypeSafe direkt (`TYPESAFE_API_KEY` in `.env`) über `~/.pi/agent/cua.json` (`jevApiKey` = `!printf %s "$TYPESAFE_API_KEY"`). `AI_GATEWAY_API_KEY` und `CUA_JEV_CLASSIFIER=workers-ai` sind bewusst leer (401/402).
+- `setup-jev.sh` patcht cua-core `jev.js` (URL `api.typesafe.ai/v1/systemone`, Modell `jev-latest`) — nach pi-Updates erneut ausführen.
+
 ## Konventionen
 
 - Deutsch in Kommentaren/Logs, Logzeilen `HH:MM:SS …`.
