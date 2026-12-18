@@ -50,7 +50,7 @@ Audio-Datei-Test (ohne Mikro): `.venv/bin/python pi_listen.py --engine deepgram 
 3. `git commit`, `git push -u origin <branch>`, **PR** erstellen (`gh pr create`).
 4. CI `tests` abwarten (`gh pr checks <nr>`; grün = pass), **Squash-Merge** (`gh pr merge <nr> --squash --delete-branch`).
    **Nie direkt auf `main`** — Ruleset `main protection` (PR, linear history, thread resolution, required check `tests`).
-5. Offene Aufgaben: `gh issue list -R dsactivi-2/sena-dive --state open`.
+5. Offene Aufgaben: `gh issue list -R dsactivi-2/pi-listen --state open`.
 
 ## Harte Regeln / Fallen
 - Keine Secrets aus `.env` ausgeben/committen (Deepgram, Soniox, TypeSafe Keys). `.env` bleibt ignoriert.
