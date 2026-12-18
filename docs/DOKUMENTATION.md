@@ -458,3 +458,10 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 - **`.env`:** enthält nur nicht-geheime Konfiguration (keine API-Keys/S3-Zugänge mehr).
 - **S3-Platzhalter:** `S3_BUCKET`, `S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` stehen auf `BITTE_EINTRAGEN`; in 1Password ausfüllen (Contabo-Endpoint z. B. `https://eu2.contabostorage.com`, Region `eu2`), dann `./scripts/backup-s3.sh` testen.
 - **Voraussetzung:** 1Password-App entsperrt, CLI-Integration aktiv (`op vault list` muss funktionieren). Der 1Password-MCP-Server ist in Pi entfernt; wir nutzen die CLI.
+
+
+### 1Password Service Account (ohne Freigabe pro Aufruf)
+- **Vault:** `pi-listen` (nur dieser Vault; Item `pi-listen-secrets`). Service Account `pi-listen-agent`, Rechte **nur `read_items`**, Ablauf 90 Tage.
+- **Token:** liegt lokal in `~/.config/pi-listen/op-service-account-token` (chmod 600, nicht im Git). Die Skripte (`start.sh`, `scripts/launchd-pilisten.sh`, `scripts/backup-s3.sh`) exportieren ihn automatisch als `OP_SERVICE_ACCOUNT_TOKEN`, falls nicht schon gesetzt.
+- **`.env.tpl`:** Referenzen jetzt `op://pi-listen/pi-listen-secrets/<Feld>`.
+- **Erneuern:** in 1Password (Developer → Service Accounts) neuen Token für `pi-listen-agent` erzeugen bzw. Service Account neu anlegen (`op service-account create pi-listen-agent --vault pi-listen:read_items --expires-in 90d --raw > ~/.config/pi-listen/op-service-account-token; chmod 600 ...`), max. 90 Tage Ablauf; danach `launchctl kickstart -k gui/$(id -u)/de.activi.pilisten`.

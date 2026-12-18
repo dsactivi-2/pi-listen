@@ -6,6 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && [ -f "$HOME/.config/pi-listen/op-service-account-token" ]; then
+  OP_SERVICE_ACCOUNT_TOKEN="$(cat "$HOME/.config/pi-listen/op-service-account-token")"
+  export OP_SERVICE_ACCOUNT_TOKEN
+fi
 mkdir -p logs
 LOG="$REPO/logs/s3-backup.log"
 ./scripts/rotate-log.sh "$LOG" 5242880 2 2>/dev/null || true
