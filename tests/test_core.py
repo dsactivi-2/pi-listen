@@ -186,6 +186,7 @@ class TestMicWatchdog(unittest.TestCase):
         logs, errors = [], []
         wd = pl.MicWatchdog(get_name=lambda: "Mikro A", log_fn=logs.append, error_fn=errors.append)
         wd.attach(proc, "Mikro A")
+        wd._got_data = True          # Daten liefen bereits, dann Stille
         wd.last = 100.0
         self.assertIsNone(wd.check(now=105.9))
         self.assertEqual(proc.killed, 0)
@@ -195,6 +196,33 @@ class TestMicWatchdog(unittest.TestCase):
         self.assertIn("keine Daten", errors[0])
         self.assertIn("Mikro A", errors[0])
         self.assertEqual(logs, [])
+
+    def test_startup_grace_delays_timeout_until_first_data(self):
+        proc = FakeProc()
+        errors = []
+        wd = pl.MicWatchdog(get_name=lambda: "Mikro A", log_fn=lambda *_: None, error_fn=errors.append)
+        wd.attach(proc, "Mikro A")
+        wd._attached_at = 100.0
+        wd.last = 100.0
+        # 7 s nach Start, noch keine Daten: Startkarenz (15 s) schützt vor Fehlalarm
+        self.assertIsNone(wd.check(now=107.0))
+        self.assertEqual(proc.killed, 0)
+        # nach Ablauf der Startkarenz wird der Timeout gemeldet
+        self.assertEqual(wd.check(now=116.0), "timeout")
+        self.assertEqual(proc.killed, 1)
+        self.assertEqual(len(errors), 1)
+
+    def test_timeout_disarms_no_repeat(self):
+        proc = FakeProc()
+        errors = []
+        wd = pl.MicWatchdog(get_name=lambda: "Mikro A", log_fn=lambda *_: None, error_fn=errors.append)
+        wd.attach(proc, "Mikro A")
+        wd._got_data = True
+        wd.last = 100.0
+        self.assertEqual(wd.check(now=107.0), "timeout")
+        self.assertIsNone(wd.check(now=108.0))
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(proc.killed, 1)
 
     def test_touch_resets_timeout(self):
         wd = pl.MicWatchdog(get_name=lambda: "Mikro A", log_fn=lambda *_: None, error_fn=lambda *_: None)
