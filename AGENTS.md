@@ -76,6 +76,11 @@ Alle Deepgram-Parameter kommen aus `DEEPGRAM_*`-ENV (siehe README-Tabelle). Wich
 - Kein „Pi"-Modell vortrainiert; Custom = Training bzw. Picovoice AccessKey nötig.
 - Stop: `stop.sh` killt Listener-Kinder (wake_oww ist direktes Kind; beendet seinen ffmpeg per SIGTERM-Handler).
 
+## STT-Aktivmodus
+
+- `PI_STT_ACTIVE=always|wake` (default always). `wake`: `run_deepgram._run_wake()` wartet auf `gate.is_open()` (pollt; `WakeGate.is_open()` konsumiert auch `runtime/wake.ts`), verbindet dann Deepgram-WS, schickt ~2s Ringpuffer (`hist`, maxlen 32) + Live-Chunks und schließt bei Fenster-Ende (`close`/CloseStream). Nur Deepgram; Soniox warnt.
+- Weckwort-Modelle openWakeWord: alexa, hey_mycroft, hey_jarvis, hey_rhasspy. Eigene: `PI_WAKE_WORD` erweitern (Transkript), Porcupine mit Picovoice AccessKey (`train_wake_word_from_phrase`, de möglich), oder openWakeWord-Training.
+
 ## Konventionen
 
 - Deutsch in Kommentaren/Logs, Logzeilen `HH:MM:SS …`.

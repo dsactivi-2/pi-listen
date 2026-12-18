@@ -133,3 +133,22 @@ PI_WAKE_OWW_COOLDOWN=2
   und als `keyterm` gepromptet — so wirkt der Weck-Weg auch, wenn openWakeWord das Wort nicht erkennt.
 - **Kein fertiges Modell für „Pi"**: openWakeWord bringt nur englische Weckwörter mit. Für „Hey Pi" bräuchte es
   Custom-Training resp. Porcupine (Picovoice AccessKey + Console). Für Tests: `wake_oww.py --audio-file x.pcm`.
+
+## STT-Aktivmodus (Schalter): dauerhaft vs. nur nach Wake
+
+```
+PI_STT_ACTIVE=always   # default: Deepgram laeuft durchgehend (Wake per openWakeWord ODER Transkript-Weckwort)
+PI_STT_ACTIVE=wake     # Deepgram (WS) startet NUR bei Wake (openWakeWord 'Hey Jarvis'); 120s-Fenster;
+                       # danach Verbindung zu; ~2s Ringpuffer wird beim Start mitgeschickt (kein Wortverlust)
+```
+- Bei `wake` läuft lokal immer nur der openWakeWord-Wecker (kein Cloud-Traffic bis Wake). Transkript-Weckwörter („Pi") gehen dann nicht (kein STT aktiv) — nur openWakeWord weckt.
+- `wake` ist nur für Deepgram implementiert (Soniox → Hinweis im Log, läuft dauerhaft).
+- Wechsel: `./stop.sh && ./start.sh`. Log: `STT-Aktivmodus: …`, `Deepgram-Bereitschaft: warte auf Wake …`, `Gate: openWakeWord hat geweckt …`, `Deepgram verbunden … Wake aktiv`.
+
+## Wake-Word-Modelle (openWakeWord) & eigene Weckwörter
+
+Vortrainiert (PI_WAKE_OWW_MODEL): `alexa`, `hey_mycroft`, `hey_jarvis` (default), `hey_rhasspy` (+ `timer`, `weather` ungeeignet).
+Eigene Weckwörter:
+1. **Transkript-Weg (sofort, ohne Modell):** `PI_WAKE_WORD` erweitern (mehrere mit `|`) — erkennt Deepgram im Text (z. B. `pi|hey pi|…`).
+2. **Porcupine (Picovoice):** `pvporcupine.train_wake_word_from_phrase(access_key, out.pptx?, 'de', 'hey pi')` erzeugt ein deutsches Custom-Modell — braucht kostenlosen **Picovoice AccessKey** (Console).
+3. **openWakeWord custom:** eigenes ONNX-Modell trainieren (openwakeword.train, synthetische Positiv-Samples + Negativ-Daten; aufwändiger).

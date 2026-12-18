@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import os
 import re
@@ -407,6 +408,12 @@ class WakeGate:
             return True, text, f"fenster({left:.0f}s)"
         return False, "", "kein-weckwort"
 
+    def is_open(self) -> bool:
+        """Fenster offen? Berücksichtigt auch frische openWakeWord-Trigger (runtime/wake.ts)."""
+        self._consume_external_wake()
+        with self.lock:
+            return time.time() < self.until
+
     def close(self) -> None:
         with self.lock:
             self.until = 0.0
@@ -654,20 +661,48 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
     url = "wss://api.deepgram.com/v1/listen?" + urlencode(params)
     log("Deepgram-Parameter: " + ", ".join(f"{k}={v}" for k, v in params if k not in ("encoding", "sample_rate", "channels")))
 
-    async def _run() -> None:
+    mode = (os.environ.get("PI_STT_ACTIVE", "always").strip().lower() or "always")
+    wake_only = mode == "wake"
+    log(f"STT-Aktivmodus: {'nur nach Wake (Deepgram erst bei Weckwort, vorher lokal)' if wake_only else 'dauerhaft'} (PI_STT_ACTIVE={mode})")
+
+    def handle_event(ev: dict) -> None:
+        t = ev.get("type")
+        if t == "Results":
+            alts = (ev.get("channel") or {}).get("alternatives") or [{}]
+            transcript = ((alts[0] or {}).get("transcript") or "").strip()
+            if transcript:
+                if ev.get("is_final"):
+                    with lock:
+                        state["buf"].append(transcript + " ")
+                        state["last_final"] = time.time()
+                    state["partial"] = ""
+                else:
+                    state["partial"] = transcript
+            if ev.get("speech_final"):
+                flush("end")
+        elif t == "UtteranceEnd":
+            flush("end")
+        elif t == "Error":
+            log(f"Deepgram Fehler: {ev}")
+
+    def _connect_cm():
         headers = {"Authorization": f"Token {key}"}
         try:
-            cm = websockets.connect(url, additional_headers=headers, max_size=None, ping_interval=20)
+            return websockets.connect(url, additional_headers=headers, max_size=None, ping_interval=20)
         except TypeError:
-            cm = websockets.connect(url, extra_headers=headers, max_size=None, ping_interval=20)
-        async with cm as ws:
+            return websockets.connect(url, extra_headers=headers, max_size=None, ping_interval=20)
+
+    def _audio_gen():
+        return file_chunks(args.audio_file, realtime=not args.no_realtime_file) if args.audio_file else mic_chunks(args.device)
+
+    async def _run_always() -> None:
+        async with _connect_cm() as ws:
             loop = asyncio.get_running_loop()
             q: asyncio.Queue = asyncio.Queue(maxsize=64)
 
             def reader() -> None:
                 try:
-                    gen = file_chunks(args.audio_file, realtime=not args.no_realtime_file) if args.audio_file else mic_chunks(args.device)
-                    for b in gen:
+                    for b in _audio_gen():
                         asyncio.run_coroutine_threadsafe(q.put(b), loop)
                     asyncio.run_coroutine_threadsafe(q.put(None), loop)
                 except Exception as e:
@@ -694,31 +729,99 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
                         ev = json.loads(message)
                     except Exception:
                         continue
-                    t = ev.get("type")
-                    if t == "Results":
-                        alts = (ev.get("channel") or {}).get("alternatives") or [{}]
-                        transcript = ((alts[0] or {}).get("transcript") or "").strip()
-                        if transcript:
-                            if ev.get("is_final"):
-                                with lock:
-                                    state["buf"].append(transcript + " ")
-                                    state["last_final"] = time.time()
-                                state["partial"] = ""
-                            else:
-                                state["partial"] = transcript
-                        if ev.get("speech_final"):
-                            flush("end")
-                    elif t == "UtteranceEnd":
-                        flush("end")
-                    elif t == "Error":
-                        log(f"Deepgram Fehler: {ev}")
+                    handle_event(ev)
             except websockets.ConnectionClosed:
                 pass
             finally:
                 stask.cancel()
 
+    async def _run_wake() -> None:
+        """Deepgram nur, solange das Gate offen ist (nach Wake/Weckwort). Audio-Reader läuft dauerhaft
+        und hält einen ~2-s-Ringpuffer, der beim Verbinden mitgeschickt wird."""
+        loop = asyncio.get_running_loop()
+        q: asyncio.Queue = asyncio.Queue(maxsize=128)
+        hist: collections.deque = collections.deque(maxlen=32)
+        hlock = threading.Lock()
+        active = threading.Event()
+        bseq = 0
+
+        def reader() -> None:
+            nonlocal bseq
+            try:
+                for b in _audio_gen():
+                    with hlock:
+                        bseq += 1
+                        seq = bseq
+                        hist.append((seq, b))
+                        if active.is_set():
+                            asyncio.run_coroutine_threadsafe(q.put((seq, b)), loop)
+            except Exception as e:
+                log(f"Audio-Reader Fehler: {e}")
+
+        threading.Thread(target=reader, daemon=True).start()
+        log("Deepgram-Bereitschaft: warte auf Wake (openWakeWord/Weckwort) …")
+        while True:
+            while not (gate is not None and gate.is_open()):
+                await asyncio.sleep(0.12)
+            log(f"Deepgram verbunden ({model}) — Wake aktiv, lausche …")
+            try:
+                cm = _connect_cm()
+                async with cm as ws:
+                    with hlock:
+                        active.set()
+                        snap = list(hist)
+                        snap_seq = bseq
+                    while not q.empty():
+                        try:
+                            q.get_nowait()
+                        except Exception:
+                            break
+
+                    async def sender() -> None:
+                        for _seq, b in snap:
+                            await ws.send(b)
+                        while True:
+                            if not (gate is not None and gate.is_open()):
+                                break
+                            try:
+                                seq, b = await asyncio.wait_for(q.get(), timeout=0.25)
+                            except asyncio.TimeoutError:
+                                continue
+                            if seq <= snap_seq:
+                                continue
+                            await ws.send(b)
+                        try:
+                            await ws.send(json.dumps({"type": "CloseStream"}))
+                        except Exception:
+                            pass
+
+                    stask = asyncio.create_task(sender())
+                    try:
+                        while True:
+                            try:
+                                message = await asyncio.wait_for(ws.recv(), timeout=0.4)
+                            except asyncio.TimeoutError:
+                                if not (gate is not None and gate.is_open()):
+                                    break
+                                continue
+                            except websockets.ConnectionClosed:
+                                break
+                            try:
+                                ev = json.loads(message)
+                            except Exception:
+                                continue
+                            handle_event(ev)
+                    finally:
+                        active.clear()
+                        stask.cancel()
+            except Exception as e:
+                log(f"Deepgram Verbindungsfehler: {type(e).__name__} {str(e)[:160]}")
+            with hlock:
+                active.clear()
+            await asyncio.sleep(0.15)
+
     try:
-        asyncio.run(_run())
+        asyncio.run(_run_wake() if wake_only else _run_always())
     except KeyboardInterrupt:
         log("Abbruch (KeyboardInterrupt)")
     finally:
@@ -766,6 +869,8 @@ def main() -> None:
     if engine not in ("soniox", "deepgram"):
         raise SystemExit(f"Ungültige PI_STT_ENGINE: {engine!r} (erlaubt: soniox | deepgram)")
     log(f"STT-Engine: {engine} (exklusiv — die andere ist aus)")
+    if engine != "deepgram" and (os.environ.get("PI_STT_ACTIVE", "always").strip().lower() == "wake"):
+        log("Hinweis: PI_STT_ACTIVE=wake ist nur mit Deepgram implementiert — Soniox läuft dauerhaft")
 
     lock = threading.Lock()
     state = {"buf": [], "last_final": 0.0, "partial": ""}
