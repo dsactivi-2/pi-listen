@@ -52,6 +52,11 @@ tail -f logs/listen.log        # Live-Log: STT [end]: … / pi sagt: …
 - **Deepgram:** `wss://api.deepgram.com/v1/listen` (WebSocket), `nova-3-general`, `language=de`, `linear16/16000/1`. Endpoint via `speech_final` bzw. `UtteranceEnd`. Schalter: `DEEPGRAM_SMART_FORMAT`, `DEEPGRAM_PUNCTUATE`, `DEEPGRAM_DIARIZE`, `DEEPGRAM_NUMERALS`, `DEEPGRAM_ENDPOINTING`, `DEEPGRAM_UTTERANCE_END_MS`, `DEEPGRAM_KEYWORDS`. Key `DEEPGRAM_API_KEY`.
 - **Decision-Modelle:** `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_KEY`, `CUA_JEV_CLASSIFIER=workers-ai`, optional `AI_GATEWAY_API_KEY` in `.env` → werden an das pi-RPC-Kind vererbt (cua-driver JEV).
 
+## Sprache
+
+- `PI_LANG` in `.env` (default `de`); `auto` → Soniox ohne `language_hints` + `enable_language_identification`, Deepgram `language=multi`. CLI `--lang` überschreibt.
+- Deutsch (`de`) ist die genauere Wahl — Auto-Detect nur für gemischte/andere Sprachen.
+
 ## Konventionen
 
 - Deutsch in Kommentaren/Logs, Logzeilen `HH:MM:SS …`.

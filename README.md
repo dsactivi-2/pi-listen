@@ -49,3 +49,14 @@ AI_GATEWAY_API_KEY=…          # Alternative (Vercel AI Gateway JEV)
 
 Der Listener lädt `.env` in seine Umgebung → das pi-RPC-Kind erbt die Variablen.
 `.env` ist lokal (chmod 600) und in `.gitignore`; Vorlage: **`.env.example`**.
+
+## Sprache
+
+```
+PI_LANG=de      # default; oder PI_LANG=auto (automatische Erkennung)
+```
+- **Soniox:** `language_hints=[de]` (bessere Genauigkeit). Bei `auto`: keine Hints + `enable_language_identification`.
+- **Deepgram:** `language=de`. Bei `auto`: `language=multi` (Nova-3 Multilingual).
+- Überschreibbar per CLI: `--lang de|auto`.
+
+Sprachen werden also nicht automatisch erkannt, solange `PI_LANG=de` steht — für Deutsch ist das die genauere Wahl.

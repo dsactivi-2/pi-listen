@@ -373,7 +373,8 @@ def run_soniox(args, state: dict, lock: threading.Lock, flush, stop_timer: threa
         audio_format="pcm_s16le",
         sample_rate=16000,
         num_channels=1,
-        language_hints=[args.lang],
+        language_hints=[] if args.lang == "auto" else [args.lang],
+        enable_language_identification=(args.lang == "auto"),
         enable_endpoint_detection=True,
     )
     with client.realtime.stt.connect(config=cfg) as session:
@@ -419,7 +420,7 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
     model = os.environ.get("DEEPGRAM_MODEL", "nova-3-general")
     params: dict[str, str] = {
         "model": model,
-        "language": args.lang,
+        "language": "multi" if args.lang == "auto" else args.lang,
         "encoding": "linear16",
         "sample_rate": "16000",
         "channels": "1",
@@ -515,17 +516,20 @@ def main() -> None:
     ap.add_argument("--device", default=None, help="AVFoundation Audio-Geraeteindex (default: automatisch = System-Default-Input)")
     ap.add_argument("--engine", default=None, help="STT-Engine: soniox | deepgram (default: ENV PI_STT_ENGINE oder soniox)")
     ap.add_argument("--model", default=None, help="Soniox-Modell (default SONIOX_MODEL oder stt-rt-v6)")
-    ap.add_argument("--lang", default="de")
+    ap.add_argument("--lang", default=None, help="Sprache: de (default) | auto/multi (automatische Erkennung) — oder ENV PI_LANG")
     ap.add_argument("--silence-flush", type=float, default=1.5, help="Flush nach X s ohne neue finale Tokens")
     ap.add_argument("--no-pi", action="store_true", help="nur STT, kein pi")
     args = ap.parse_args()
 
     load_dotenv()
+    args.lang = (args.lang or os.environ.get("PI_LANG") or "de").strip().lower()
+    if args.lang in ("", "autodetect", "multi"):
+        args.lang = "auto"
     if not args.audio_file and args.device is None:
         _idx, devname = detect_input_device()
         log(f"Mikrofon (System-Default, folgt automatisch): {devname} [Index {_idx}]")
     log("=" * 60)
-    log(f"pi_listen start (model={args.model}, audio={'file:'+args.audio_file if args.audio_file else 'mic:'+(str(args.device) if args.device is not None else 'auto')})")
+    log(f"pi_listen start (model={args.model}, lang={args.lang}, audio={'file:'+args.audio_file if args.audio_file else 'mic:'+(str(args.device) if args.device is not None else 'auto')})")
 
     pi = None if args.no_pi else PiRPC()
     if pi:
