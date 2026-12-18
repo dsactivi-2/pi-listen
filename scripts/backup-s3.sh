@@ -5,10 +5,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 mkdir -p logs
 LOG="$REPO/logs/s3-backup.log"
 ./scripts/rotate-log.sh "$LOG" 5242880 2 2>/dev/null || true
 exec >>"$LOG" 2>&1
+
+# Secrets (inkl. S3-Zugang) kommen aus 1Password – außer die Umgebung wurde schon injiziert.
+if [ -z "${PI_S3_OP_INNER:-}" ] && [ -f "$REPO/.env.tpl" ] && command -v op >/dev/null 2>&1; then
+  export PI_S3_OP_INNER=1
+  if op run --env-file="$REPO/.env.tpl" -- "$0" "$@"; then
+    exit 0
+  else
+    echo "$(date '+%F %T') FEHLER: op run fehlgeschlagen – ist 1Password offen/entsperrt?"
+    exit 1
+  fi
+fi
 
 val() {
   python3 - "$1" <<'PY'
@@ -39,10 +51,17 @@ for k in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_DEFAULT_R
 done
 
 BUCKET="${S3_BUCKET:-$(val S3_BUCKET)}"
-if [ -z "$BUCKET" ]; then
-  echo "$(date '+%F %T') S3_BUCKET nicht gesetzt – S3-Backup übersprungen."
-  exit 0
-fi
+case "$BUCKET" in
+  ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
+    echo "$(date '+%F %T') S3_Konfiguration unvollständig/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
+    exit 0 ;;
+esac
+AKEY="${AWS_ACCESS_KEY_ID:-$(val AWS_ACCESS_KEY_ID)}"
+case "$AKEY" in
+  ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
+    echo "$(date '+%F %T') AWS_ACCESS_KEY_ID fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
+    exit 0 ;;
+esac
 command -v aws >/dev/null || { echo "$(date '+%F %T') FEHLER: aws CLI fehlt (brew install awscli)"; exit 1; }
 PREFIX="${S3_PREFIX:-$(val S3_PREFIX)}"; PREFIX="${PREFIX:-pi-listen}"
 ENDPOINT="${S3_ENDPOINT_URL:-$(val S3_ENDPOINT_URL)}"

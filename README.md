@@ -213,3 +213,8 @@ $EDITOR .env          # DEEPGRAM_API_KEY + TYPESAFE_API_KEY eintragen
 - macOS-Berechtigungen für CUA (`cua-driver permissions grant`: Bedienungshilfen + Bildschirmaufnahme)
 - Git/GitHub-Login (`gh auth login`), optional weitere persönliche MCP-Server (`rea`, `radius`)
 - alte Chats/Sessions, Logs, `.venv`-Binärdateien, CuaDriver.app, Chrome-Grant (wird vom Skript neu gesetzt)
+
+
+## Secrets (1Password)
+
+Alle Secrets (Deepgram, Soniox, TypeSafe, Cloudflare, S3/Contabo) liegen in **1Password** → Vault `Private` → Item `pi-listen-secrets`. Der Start lädt sie per `op run --env-file=.env.tpl`; `.env` enthält nur noch nicht-geheime Konfiguration. Voraussetzung: 1Password-App offen/entsperrt und **Settings → Developer → Integrate with 1Password CLI** aktiv. S3-Platzhalter im Item (`BITTE_EINTRAGEN`) vor dem ersten Backup ausfüllen.
