@@ -249,6 +249,130 @@ class PiRPC:
 
 
 # --------------------------------------------------------------------------
+# Intent Gate (Weckwort-Schranke)
+# --------------------------------------------------------------------------
+def _norm(s: str) -> str:
+    s = s.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        s = s.replace(a, b)
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _fuzzy(a: str, b: str) -> bool:
+    """Kurze Weckwörter exakt, längere tolerant (STT verhört sich: pie/pei/bye)."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if len(b) <= 3 or len(a) <= 3:
+        return False
+    from difflib import SequenceMatcher
+    return SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+class WakeGate:
+    """Nur Sätze mit Weckwort (oder innerhalb des offenen Fensters) gehen an pi.
+
+    ENV:
+      PI_GATE_MODE=session|wake|off   (default session)
+      PI_WAKE_WORD=pi|hallo pi       (mehrere Varianten mit |)
+      PI_GATE_WINDOW=45              Fenster in Sekunden nach einem Weckwort
+      PI_GATE_MIN_WORDS=1            ab so vielen Wörtern nach dem Weckwort geht es an pi
+      PI_GATE_NOTIFY_REJECT=false    verworfene Sätze als Notification zeigen
+    """
+
+    def __init__(self) -> None:
+        raw = os.environ.get("PI_WAKE_WORD") or "pi"
+        self.variants = [_norm(v) for v in raw.split("|") if _norm(v)] or ["pi"]
+        self.mode = (os.environ.get("PI_GATE_MODE") or "session").strip().lower()
+        if self.mode not in ("session", "wake", "off"):
+            self.mode = "session"
+        try:
+            self.window = float(os.environ.get("PI_GATE_WINDOW") or 45)
+        except ValueError:
+            self.window = 45.0
+        try:
+            self.min_words = max(0, int(os.environ.get("PI_GATE_MIN_WORDS") or 1))
+        except ValueError:
+            self.min_words = 1
+        self.notify_reject = _env_bool("PI_GATE_NOTIFY_REJECT", False)
+        self.lang_check = _env_bool("PI_GATE_LANG_CHECK", True)
+        self.until = 0.0
+        self.lock = threading.Lock()
+
+    def enabled(self) -> bool:
+        return self.mode != "off"
+
+    def info(self) -> str:
+        if not self.enabled():
+            return "Intent Gate: aus (alles geht an pi)"
+        if self.mode == "wake":
+            return f"Intent Gate: Weckwort {self.variants} — jede Äußerung braucht das Weckwort"
+        return (f"Intent Gate: Weckwort {self.variants} — danach {self.window:.0f}s offen "
+                f"(nächster Satz verlängert)")
+
+    def _match(self, norm: str) -> tuple[int, int]:
+        """Position des Weckworts in den normierten Tokens -> (start, ende) oder (-1, -1)."""
+        toks = norm.split()
+        for v in self.variants:
+            vlen = len(v.split())
+            for i in range(len(toks)):
+                for ln in (vlen, 1, 2):
+                    cand = " ".join(toks[i:i + ln])
+                    if cand and _fuzzy(cand, v):
+                        return i, i + ln
+        return -1, -1
+
+    # Häufige deutsche Funktions-/Auftragswörter — Gegenprobe gegen fremdsprachigen Hintergrund
+    DE_MARKERS = frozenset("""
+        der die das den dem des ein eine einen einem eines und oder aber wenn dann also
+        bitte mach macht mache mal doch noch schon hier dort dort drüben oben unten links rechts
+        ich du mir mich dir dich mein meine dein deine ist sind war waren wird werden kann kannst
+        soll sollst muss musst will willst öffne öffnen schließe schliessen zeig zeige gib geben
+        nimm setz setze öffne datei ordner fenster terminal maus tastatur klick tippe such suche
+        finde find notiere speichere schreib lies lese starte beende liste schick sende antworte
+        wie was wo wann warum wer welche welcher welches nicht kein keine mehr jetzt gleich kurz
+        plus minus nach vor zurück alles nichts etwas schnell langsam warte stop halt gut fertig
+    """.split())
+
+    def _looks_german(self, norm: str) -> bool:
+        toks = norm.split()
+        if len(toks) < 3:
+            return True   # kurze Befehle nicht wegfiltern
+        return any(t in self.DE_MARKERS for t in toks)
+
+    def decide(self, text: str) -> tuple[bool, str, str]:
+        """(durchlassen?, Text für pi, Grund)."""
+        if not self.enabled():
+            return True, text, "gate-aus"
+        norm = _norm(text)
+        start, end = self._match(norm)
+        now = time.time()
+        if start < 0 and self.lang_check and not self._looks_german(norm):
+            return False, "", "kein-deutsch"
+        if start >= 0:
+            with self.lock:
+                self.until = now + self.window
+            words = text.split()
+            rest = " ".join(words[end:]).strip(" ,;:-–") if end <= len(words) else ""
+            if len(_norm(rest).split()) < self.min_words:
+                return False, "", "weckwort-allein"
+            return True, rest, "weckwort"
+        with self.lock:
+            left = self.until - now
+        if left > 0:
+            with self.lock:
+                self.until = now + self.window   # offen halten
+            return True, text, f"fenster({left:.0f}s)"
+        return False, "", "kein-weckwort"
+
+    def close(self) -> None:
+        with self.lock:
+            self.until = 0.0
+
+
+# --------------------------------------------------------------------------
 # Audio (Mikro / Datei) -> PCM s16le 16k mono
 # --------------------------------------------------------------------------
 def default_input_name() -> str | None:
@@ -459,6 +583,13 @@ def run_deepgram(args, state: dict, lock: threading.Lock, flush, stop_timer: thr
         params.append(("diarize", "false"))
     for term in _split("DEEPGRAM_KEYTERMS"):
         params.append(("keyterm", term))
+    # Weckwort zusätzlich als Keyterm, sonst schluckt Deepgram kurze Wörter wie "Pi"
+    gate = getattr(args, "gate", None)
+    if gate is not None and gate.enabled():
+        for v in gate.variants:
+            if v not in [t for k, t in params if k == "keyterm"]:
+                params.append(("keyterm", v))
+        log(f"Deepgram: Weckwort als Keyterm gepromptet: {gate.variants}")
     for phrase in _split("DEEPGRAM_SEARCH"):
         params.append(("search", phrase))
     for item in _split("DEEPGRAM_REPLACE"):
@@ -559,11 +690,14 @@ def main() -> None:
     ap.add_argument("--audio-file", help="PCM s16le 16k mono Datei statt Mikro (Test)")
     ap.add_argument("--no-realtime-file", action="store_true", help="Datei ohne Throttle einspeisen")
     ap.add_argument("--device", default=None, help="AVFoundation Audio-Geraeteindex (default: automatisch = System-Default-Input)")
-    ap.add_argument("--engine", default=None, help="STT-Engine: soniox | deepgram (default: ENV PI_STT_ENGINE oder soniox)")
+    ap.add_argument("--engine", default=None, help="STT-Engine: soniox | deepgram (default: ENV PI_STT_ENGINE oder deepgram)")
     ap.add_argument("--model", default=None, help="Soniox-Modell (default SONIOX_MODEL oder stt-rt-v6)")
     ap.add_argument("--lang", default=None, help="Sprache: de (default) | auto/multi (automatische Erkennung) — oder ENV PI_LANG")
     ap.add_argument("--silence-flush", type=float, default=1.5, help="Flush nach X s ohne neue finale Tokens")
     ap.add_argument("--no-pi", action="store_true", help="nur STT, kein pi")
+    ap.add_argument("--wake-word", default=None, help="Weckwort/Varianten mit | (default PI_WAKE_WORD oder 'pi')")
+    ap.add_argument("--gate-mode", default=None, help="Intent Gate: session | wake | off (ENV PI_GATE_MODE)")
+    ap.add_argument("--gate-window", type=float, default=None, help="Sekunden offen nach Weckwort (ENV PI_GATE_WINDOW)")
     args = ap.parse_args()
 
     load_dotenv()
@@ -586,7 +720,7 @@ def main() -> None:
                 stop_widget()
                 log("Widget aus (PI_VOICE_WIDGET=false)")
 
-    engine = (args.engine or os.environ.get("PI_STT_ENGINE") or "soniox").strip().lower()
+    engine = (args.engine or os.environ.get("PI_STT_ENGINE") or "deepgram").strip().lower()
     if engine not in ("soniox", "deepgram"):
         raise SystemExit(f"Ungültige PI_STT_ENGINE: {engine!r} (erlaubt: soniox | deepgram)")
     log(f"STT-Engine: {engine} (exklusiv — die andere ist aus)")
@@ -594,12 +728,17 @@ def main() -> None:
     lock = threading.Lock()
     state = {"buf": [], "last_final": 0.0, "partial": ""}
 
+    if args.wake_word:
+        os.environ["PI_WAKE_WORD"] = args.wake_word
+    if args.gate_mode:
+        os.environ["PI_GATE_MODE"] = args.gate_mode
+    if args.gate_window is not None:
+        os.environ["PI_GATE_WINDOW"] = str(args.gate_window)
+    gate = WakeGate()
+    args.gate = gate
+    log(gate.info())
+
     def flush(reason: str) -> None:
-        if args.no_pi:
-            with lock:
-                if state["buf"]:
-                    state["buf"].clear()
-            return
         with lock:
             if not state["buf"]:
                 return
@@ -608,9 +747,29 @@ def main() -> None:
         if not text:
             return
         log(f"STT [{reason}]: {text}")
-        notify("🎤 STT", text)
-        assert pi is not None
-        ok = pi.prompt(text)
+        if args.no_pi:
+            allow, forward, why = gate.decide(text)
+            log(f"Gate: {'durch' if allow else 'verworfen'} ({why})" +
+                (f" — an pi: {forward}" if allow and forward != text else ""))
+            return
+        allow, forward, why = gate.decide(text)
+        if not allow:
+            if why == "weckwort-allein":
+                notify("🎤 Gate", "Weckwort gehört — sprich weiter")
+                log("Gate: Weckwort allein — Fenster offen, warte auf Befehl")
+            elif why in ("kein-weckwort", "kein-deutsch"):
+                log(f"Gate: verworfen ({why}): {text}")
+                if gate.notify_reject:
+                    notify("🎤 Gate", f"ignoriert: {text}")
+            else:
+                log(f"Gate: verworfen ({why})")
+            return
+        if forward != text:
+            log(f"Gate: durch ({why}) — an pi: {forward}")
+        notify("🎤 STT", forward)
+        if pi is None:
+            return
+        ok = pi.prompt(forward)
         if not ok:
             log("prompt nicht angenommen")
 

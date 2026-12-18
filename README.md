@@ -26,7 +26,7 @@ Nach Änderung: `./stop.sh && ./start.sh`. (Umgebungsvariable schlägt `.env`.)
 In `~/pi-listen/.env`:
 
 ```
-PI_STT_ENGINE=soniox     # oder: deepgram  — genau EINE Engine läuft (exklusiv)
+PI_STT_ENGINE=deepgram   # default; oder: soniox — genau EINE Engine läuft (exklusiv)
 ```
 
 Wechsel: `./stop.sh && ./start.sh`. Log zeigt `STT-Engine: … (exklusiv …)`.
@@ -96,3 +96,21 @@ Deshalb: `setup-jev.sh` patcht `@edlsh/cua-core/dist/jev.js` auf
 `https://api.typesafe.ai/v1/systemone` + Modell `jev-latest` und legt
 `~/.pi/agent/cua.json` mit `"jevApiKey": "!printf %s \"$TYPESAFE_API_KEY\""` an.
 Nach `pi update` ggf. `./setup-jev.sh` erneut ausführen.
+
+## Intent Gate / Weckwort (default: session)
+
+Standard: **`PI_GATE_MODE=session`** — pi reagiert erst, wenn das Weckwort fällt;
+danach bleibt das Fenster für Folgesätze offen.
+
+```
+PI_GATE_MODE=session        # session | wake | off
+PI_WAKE_WORD=pi|hey pi|hallo pi|ok pi
+PI_GATE_WINDOW=45           # Sekunden offen nach Weckwort (nächster Satz verlängert)
+PI_GATE_MIN_WORDS=1         # Wörter nach dem Weckwort nötig (sonst „Weckwort allein“)
+PI_GATE_LANG_CHECK=true     # fremdsprachigen Hintergrund (nicht Deutsch) verwerfen
+PI_GATE_NOTIFY_REJECT=false # verworfene Sätze als Notification anzeigen
+```
+
+- `wake`: jede Äußerung braucht das Weckwort; `off`: alles geht an pi.
+- Deepgram: Weckwort-Varianten werden zusätzlich als `keyterm` gepromptet (sonst schluckt es kurze Wörter wie „Pi").
+- **Deepgram hat keine eingebaute Wake-Word-Erkennung** — die Schranke ist clientseitig (Transkript-Prüfung nach dem Erkennen).
