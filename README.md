@@ -105,7 +105,7 @@ danach bleibt das Fenster für Folgesätze offen.
 ```
 PI_GATE_MODE=session        # session | wake | off
 PI_WAKE_WORD=pi|hey pi|hallo pi|ok pi
-PI_GATE_WINDOW=45           # Sekunden offen nach Weckwort (nächster Satz verlängert)
+PI_GATE_WINDOW=120           # Sekunden offen nach Weckwort (nächster Satz verlängert)
 PI_GATE_MIN_WORDS=1         # Wörter nach dem Weckwort nötig (sonst „Weckwort allein“)
 PI_GATE_LANG_CHECK=true     # fremdsprachigen Hintergrund (nicht Deutsch) verwerfen
 PI_GATE_NOTIFY_REJECT=false # verworfene Sätze als Notification anzeigen
