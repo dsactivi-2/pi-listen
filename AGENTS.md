@@ -49,6 +49,7 @@ pip-audit --disable-pip --no-deps -r requirements-oww.txt
   `stop.sh` nutzt `pkill -x`/gezielte Muster und killt auch ffmpeg/wake_oww/Panels.
 - **`.env` ist autoritativ:** `load_dotenv` überschreibt geerbte ENV-Variablen (z. B. `PI_GATE_MODE`).
   Tests mit ENV-Override brauchen angepasste `.env` oder direktes Patch-/Unit-Test-Setup.
+- **CUA/Desktop-Tools:** kommen aus dem Projekt-Package `npm:@edlsh/pi-cua` (`.pi/settings.json`) + globalem `~/.pi/agent`; CUA-App `/Applications/CuaDriver.app`, Binär `~/.local/bin/cua-driver`; JEV-Patch `setup-jev.sh`.
 - **Voice-pi:** startet mit `pi --mode rpc --no-skills --no-mcp --tools desktop_observe,desktop_act,desktop_driver,bash,read`
   (ENV `PI_VOICE_TOOLS`), cwd `/Users/Shared/pi-voice`, Instruktion `/Users/Shared/pi-voice/AGENTS.md`
   (Kopie: `voice-AGENTS.md`). JEV default ON via `/desktop jev on`; Credential TypeSafe direct

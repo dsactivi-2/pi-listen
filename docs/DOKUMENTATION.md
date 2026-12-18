@@ -386,11 +386,12 @@ nur für dieses Projekt und wird mit dem Repo committet:
 |---|---|
 | `.pi/skills/pi-listen/SKILL.md` | Projekt-Skill (wird von Pi automatisch als Skill `pi-listen` geladen) |
 | `.pi/APPEND_SYSTEM.md` | pi-spezifischer System-Prompt-Zusatz für dieses Projekt |
-| `.pi/settings.json` | Projekt-Packages (`pi install -l <source>` schreibt hierher) |
+| `.pi/settings.json` | Projekt-Packages — enthält `npm:@edlsh/pi-cua` (CUA-/Desktop-Tools gehören zum Projektprofil); `pi install -l <source>` schreibt hierher |
 | `.pi/mcp.json` | Projekt-MCP-Server (`pi mcp add -l …`, wird bei Bedarf angelegt) |
 | `.pi/extensions/` | eigene Projekt-Extensions (optional) |
 | `.pi/prompts/` | eigene Slash-Prompt-Templates (optional) |
 
+- **CUA/Desktop:** Das Projektprofil lädt das Paket `npm:@edlsh/pi-cua` (Desktop-Tools `desktop_observe`, `desktop_act`, `desktop_driver`); `setup-jev.sh` patcht `@edlsh/cua-core` für JEV (TypeSafe). Die CUA-Driver-App liegt unter `/Applications/CuaDriver.app` (`~/.local/bin/cua-driver`).
 - **Start:** `cd ~/pi-listen && ./pi-profile.sh` (oder einfach `pi` im Repo). `--agent-dir` ist nicht nötig;
   Auth/Sessions/globales Modell bleiben in `~/.pi/agent` (Secrets nie ins Repo).
 - **Globaler Alias:** `./install-agent-alias.sh [name]` legt `~/.local/bin/<name>` an (Default `pi-listen`),
