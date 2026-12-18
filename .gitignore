@@ -9,3 +9,4 @@ widget/pi-voice-panel
 runtime/
 models/
 .venv-oww/
+widget/pi-answer-panel

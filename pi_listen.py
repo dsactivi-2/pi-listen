@@ -87,6 +87,7 @@ def widget_enabled() -> bool:
 
 def stop_widget() -> None:
     subprocess.run(["pkill", "-x", "pi-voice-panel"], capture_output=True)
+    subprocess.run(["pkill", "-x", "pi-answer-panel"], capture_output=True)
 
 
 def start_widget(session_file: str) -> None:
@@ -103,6 +104,13 @@ def start_widget(session_file: str) -> None:
     subprocess.Popen([str(exe), session_file or ""], cwd=str(WIDGET_DIR),
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     log(f"Widget gestartet (Session: {session_file})")
+    aexe = WIDGET_DIR / "pi-answer-panel"
+    if not aexe.exists():
+        subprocess.run([str(WIDGET_DIR / "build.sh")], cwd=str(WIDGET_DIR), capture_output=True, text=True, timeout=300)
+    if aexe.exists():
+        subprocess.Popen([str(aexe), session_file or ""], cwd=str(WIDGET_DIR),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        log(f"Antwort-Panel gestartet (löscht sich nach {os.environ.get('PI_ANSWER_HIDE_S', '20')}s)")
 
 
 def spawn_wake_oww(args) -> None:

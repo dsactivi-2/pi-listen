@@ -1,6 +1,7 @@
 #!/bin/bash
-# Baut das pi-voice Panel.
+# Baut die Panel-Binaries (Verlauf + Antwort-Panel).
 set -euo pipefail
 cd "$(dirname "$0")"
 swiftc -O main.swift -o pi-voice-panel
-echo "gebaut: $(pwd)/pi-voice-panel"
+swiftc -O answer_panel.swift -o pi-answer-panel
+echo "gebaut: $(pwd)/pi-voice-panel + pi-answer-panel"
