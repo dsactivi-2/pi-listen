@@ -10,6 +10,7 @@ cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes, kein TTS.
 - **Skill für Agenten:** [`.pi/skills/pi-listen/SKILL.md`](.pi/skills/pi-listen/SKILL.md) (`.claude/skills/pi-listen` ist Symlink dorthin)
 - **Pi-Projektprofil:** `.pi/` (Skill, `APPEND_SYSTEM.md`, `settings.json`; Start: `cd ~/pi-listen && pi`, `./pi-profile.sh` oder globaler Alias `pi-listen`; Alias einrichten: `./install-agent-alias.sh [name]`; andere Repos: `pi-agent-init [--name ALIAS] [REPO]`)
 - **Offene Aufgaben:** GitHub Issues — `gh issue list -R dsactivi-2/pi-listen`
+- **CI:** `.github/workflows/ci.yml` (Job `tests`), `.github/workflows/audit.yml` (wöchentlicher pip-audit), `.github/dependabot.yml` (Dependency-PRs)
 
 ## Befehle (verifiziert)
 

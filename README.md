@@ -169,7 +169,7 @@ pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
 python3 scripts/cua-check.py                      # CUA-Driver-Check (Live-Lesetests)
 ```
-GitHub Actions (`.github/workflows/ci.yml`, Job `tests`): py_compile, `bash -n`, Unit-Tests, Swift-Build, pip-audit.
+GitHub Actions: `.github/workflows/ci.yml` (Job `tests`: py_compile, `bash -n`, Unit-Tests, Swift-Build, pip-audit) und `.github/workflows/audit.yml` (wöchentlich montags 06:00 UTC + manuell: pip-audit auf `requirements.txt`/`requirements-oww.txt`). `.github/dependabot.yml`: wöchentliche Dependency-PRs (pip, Minor/Patch gruppiert).
 `main` ist geschützt (PR + linear history + required check `tests`) — nur Squash-Merge.
 
 

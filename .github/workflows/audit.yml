@@ -1,0 +1,26 @@
+name: audit
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # jeden Montag 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pip-audit (dependencies)
+        run: |
+          python3 -m venv .audit-venv
+          .audit-venv/bin/pip install --quiet pip-audit
+          rc=0
+          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements.txt || rc=1
+          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements-oww.txt || rc=1
+          exit "$rc"
