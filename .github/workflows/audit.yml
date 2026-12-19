@@ -5,6 +5,9 @@ on:
     - cron: "0 6 * * 1"   # jeden Montag 06:00 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   pip-audit:
     name: pip-audit
@@ -17,5 +20,7 @@ jobs:
         run: |
           python3 -m venv .audit-venv
           .audit-venv/bin/pip install --quiet pip-audit
-          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements.txt
-          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements-oww.txt
+          rc=0
+          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements.txt || rc=1
+          .audit-venv/bin/pip-audit --disable-pip --no-deps -r requirements-oww.txt || rc=1
+          exit "$rc"
