@@ -465,3 +465,11 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 - **Token:** liegt lokal in `~/.config/pi-listen/op-service-account-token` (chmod 600, nicht im Git). Die Skripte (`start.sh`, `scripts/launchd-pilisten.sh`, `scripts/backup-s3.sh`) exportieren ihn automatisch als `OP_SERVICE_ACCOUNT_TOKEN`, falls nicht schon gesetzt.
 - **`.env.tpl`:** Referenzen jetzt `op://pi-listen/pi-listen-secrets/<Feld>`.
 - **Erneuern:** in 1Password (Developer → Service Accounts) neuen Token für `pi-listen-agent` erzeugen bzw. Service Account neu anlegen (`op service-account create pi-listen-agent --vault pi-listen:read_items --expires-in 90d --raw > ~/.config/pi-listen/op-service-account-token; chmod 600 ...`), max. 90 Tage Ablauf; danach `launchctl kickstart -k gui/$(id -u)/de.activi.pilisten`.
+
+
+## 17. Aufnahme (Video) & Computer History
+
+- **Computer History:** aktiv (`--experimental-history` im Daemon; Status `cua-driver history status`: `enabled: true`, `health: ready`). Speichert nur verschlüsselte Metadaten (7 Tage/100 MiB, Key in Keychain).
+- **Trajektorien-Aufnahme mit Video:** Der LaunchAgent `de.activi.cuadaemon` startet nach dem Daemon automatisch `cua-driver recording start ~/cua-trajectories --video` (Status: `cua-driver recording status` → `Recording: enabled`). Damit werden CUA-Aktionen mit Screenshots + Bildschirmvideo (`recording.mp4`) in `~/cua-trajectories/turn-…` aufgezeichnet. `./scripts/backup-s3.sh` lädt `~/cua-trajectories/` mit in den S3-Bucket (`s3://cua/pi-listen/<host>/cua-trajectories/`).
+- **Render:** `cua-driver recording render ~/cua-trajectories/<name> <out>.mp4`; Stoppen: `cua-driver recording stop`.
+- Hinweis: Video/Screenshots können private Inhalte enthalten; `~/cua-trajectories` nicht ins Git; S3-Bucket privat halten; Speicherplatz beobachten (Aufnahmen wachsen).

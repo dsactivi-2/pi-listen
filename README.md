@@ -218,3 +218,9 @@ $EDITOR .env          # DEEPGRAM_API_KEY + TYPESAFE_API_KEY eintragen
 ## Secrets (1Password)
 
 Alle Secrets (Deepgram, Soniox, TypeSafe, Cloudflare, S3/Contabo) liegen in **1Password** → Vault `pi-listen` → Item `pi-listen-secrets`. Zugriff über **Service Account** `pi-listen-agent` (nur `read_items` auf `pi-listen`, 90 Tage); Token lokal in `~/.config/pi-listen/op-service-account-token` (chmod 600). Der Start lädt sie per `op run --env-file=.env.tpl`; `.env` enthält nur noch nicht-geheime Konfiguration. Voraussetzung: 1Password-App offen/entsperrt und **Settings → Developer → Integrate with 1Password CLI** aktiv. S3-Platzhalter im Item (`BITTE_EINTRAGEN`) vor dem ersten Backup ausfüllen.
+
+
+## Aufnahme & History
+
+- **Computer History:** aktiv (Metadaten-only, verschlüsselt, 7 Tage/100 MiB).
+- **Video-Trajektorien:** automatisch an über LaunchAgent `de.activi.cuadaemon` → `~/cua-trajectories` (Screenshots + `recording.mp4`); werden vom S3-Backup mitgesichert. Prüfen: `cua-driver recording status`.
