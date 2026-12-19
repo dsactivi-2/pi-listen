@@ -28,6 +28,8 @@ for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agen
 pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
 python3 scripts/cua-check.py   # CUA-Driver-Fähigkeiten prüfen (nur Lesetests, Markdown-Report)
+cua-driver recording status   # Video-Aufnahme aktiv? (~/cua-trajectories)
+cua-driver history status     # Computer History (Metadaten, verschlüsselt)
 ./scripts/versions.sh          # installierte Versionen anzeigen (docs/VERSIONEN.md)
 ./scripts/update.sh            # Repo + Komponenten aktualisieren, neu starten
 ./scripts/backup-s3.sh         # Logs/Aufnahmen/Sessions in S3 sichern (S3_BUCKET in .env nötig)
