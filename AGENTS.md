@@ -44,7 +44,7 @@ python3 scripts/cua-check.py   # CUA-Driver-Fähigkeiten prüfen (nur Lesetests,
 - **`main` ist geschützt** (GitHub-Ruleset `main protection`): kein direkter Push, kein Force-Push,
   kein Löschen, `required_linear_history`, Thread-Resolution, required check **`tests`**.
   → Immer **Branch + PR** (`gh pr create`), CI grün abwarten, **Squash-Merge** (`gh pr merge N --squash --delete-branch`).
-- **Secrets:** liegen in **1Password** (Vault `Private`, Item `pi-listen-secrets`); geladen per `op run --env-file=.env.tpl` (`.env.tpl` enthält nur `op://`-Verweise, keine Werte). `~/pi-listen/.env` enthält nur noch nicht-geheime Konfiguration. Auf anderen Macs: 1Password-App entsperrt + CLI-Integration; ggf. Item mit gleichem Namen anlegen/teilen.
+- **Secrets:** liegen in **1Password** (Vault `pi-listen`, Item `pi-listen-secrets`; Service Account `pi-listen-agent` read-only, Token in `~/.config/pi-listen/op-service-account-token`); geladen per `op run --env-file=.env.tpl` (`.env.tpl` enthält nur `op://`-Verweise, keine Werte). `~/pi-listen/.env` enthält nur noch nicht-geheime Konfiguration. Auf anderen Macs: 1Password-App entsperrt + CLI-Integration; ggf. Item mit gleichem Namen anlegen/teilen.
   Nichts daraus in Doku, Logs, Commits oder Issues. Vorlage: `.env.example`.
 - **Engine exklusiv:** `PI_STT_ENGINE=deepgram` (Default, `nova-3-general`, DE) oder `soniox` (`stt-rt-v6`).
   `PI_STT_ACTIVE=wake` (Standard): Deepgram verbindet erst bei Wake; `always`: dauerhaft.

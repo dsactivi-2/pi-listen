@@ -6,6 +6,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+TOKEN_FILE="$HOME/.config/pi-listen/op-service-account-token"
+OP_TOKEN="${OP_SERVICE_ACCOUNT_TOKEN:-}"
+if [ -z "$OP_TOKEN" ] && [ -r "$TOKEN_FILE" ]; then
+  OP_TOKEN="$(tr -d '\r\n' < "$TOKEN_FILE" | sed 's/[[:space:]]*$//')"
+fi
 mkdir -p logs
 LOG="$REPO/logs/s3-backup.log"
 ./scripts/rotate-log.sh "$LOG" 5242880 2 2>/dev/null || true
@@ -13,11 +18,15 @@ exec >>"$LOG" 2>&1
 
 # Secrets (inkl. S3-Zugang) kommen aus 1Password – außer die Umgebung wurde schon injiziert.
 if [ -z "${PI_S3_OP_INNER:-}" ] && [ -f "$REPO/.env.tpl" ] && command -v op >/dev/null 2>&1; then
+  if [ -z "$OP_TOKEN" ]; then
+    echo "$(date '+%F %T') FEHLER: OP_SERVICE_ACCOUNT_TOKEN fehlt (Token-Datei nicht lesbar) – S3-Backup abgebrochen."
+    exit 1
+  fi
   export PI_S3_OP_INNER=1
-  if op run --env-file="$REPO/.env.tpl" -- "$0" "$@"; then
+  if env OP_SERVICE_ACCOUNT_TOKEN="$OP_TOKEN" op run --env-file="$REPO/.env.tpl" -- env -u OP_SERVICE_ACCOUNT_TOKEN "$0" "$@"; then
     exit 0
   else
-    echo "$(date '+%F %T') FEHLER: op run fehlgeschlagen – ist 1Password offen/entsperrt?"
+    echo "$(date '+%F %T') FEHLER: op run mit Service-Account-Token fehlgeschlagen."
     exit 1
   fi
 fi
