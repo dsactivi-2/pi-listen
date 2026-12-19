@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sichert Logs, CUA-Aufnahmen (Videos/Trajektorien) und optional Pi-Sessions in einen S3-Bucket.
 # Konfiguration in .env (nicht im Git): S3_BUCKET, S3_PREFIX, S3_ENDPOINT_URL, S3_INCLUDE_SESSIONS,
-# S3_EXTRA_PATHS und optional AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY/AWS_DEFAULT_REGION/AWS_PROFILE.
+# S3_EXTRA_PATHS. Werte liegen in 1Password (Vault pi-listen / pi-listen-secrets) und kommen per op run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
@@ -52,28 +52,31 @@ for raw in p.read_text(errors="ignore").splitlines():
 PY
 }
 
-for k in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_DEFAULT_REGION AWS_REGION AWS_PROFILE; do
-  if [ -z "${!k:-}" ]; then
-    v="$(val "$k")"
-    if [ -n "$v" ]; then export "$k=$v"; fi
-  fi
-done
-
 BUCKET="${S3_BUCKET:-$(val S3_BUCKET)}"
 case "$BUCKET" in
   ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
     echo "$(date '+%F %T') S3_Konfiguration unvollständig/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
     exit 0 ;;
 esac
-AKEY="${AWS_ACCESS_KEY_ID:-$(val AWS_ACCESS_KEY_ID)}"
+AKEY="${S3_ACCESS_KEY:-$(val S3_ACCESS_KEY)}"
+SKEY="${S3_SECRET_KEY:-$(val S3_SECRET_KEY)}"
 case "$AKEY" in
   ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
-    echo "$(date '+%F %T') AWS_ACCESS_KEY_ID fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
+    echo "$(date '+%F %T') S3_ACCESS_KEY fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
     exit 0 ;;
 esac
+case "$SKEY" in
+  ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
+    echo "$(date '+%F %T') S3_SECRET_KEY fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
+    exit 0 ;;
+esac
+SREGION="${S3_REGION:-$(val S3_REGION)}"; SREGION="${SREGION:-eu2}"
+# AWS-CLI braucht diese Variablennamen – intern aus den generischen S3_*-Werten gesetzt (Contabo S3-kompatibel).
+unset AWS_SESSION_TOKEN AWS_PROFILE
+export AWS_ACCESS_KEY_ID="$AKEY" AWS_SECRET_ACCESS_KEY="$SKEY" AWS_DEFAULT_REGION="$SREGION"
 command -v aws >/dev/null || { echo "$(date '+%F %T') FEHLER: aws CLI fehlt (brew install awscli)"; exit 1; }
 PREFIX="${S3_PREFIX:-$(val S3_PREFIX)}"; PREFIX="${PREFIX:-pi-listen}"
-ENDPOINT="${S3_ENDPOINT_URL:-$(val S3_ENDPOINT_URL)}"
+ENDPOINT="${S3_ENDPOINT_URL:-$(val S3_ENDPOINT_URL)}"; ENDPOINT="${ENDPOINT%/}"
 HOST="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
 BASE="s3://$BUCKET/$PREFIX/$HOST"
 
