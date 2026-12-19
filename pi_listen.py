@@ -133,8 +133,10 @@ def widget_enabled() -> bool:
 
 
 def stop_widget() -> None:
-    subprocess.run(["pkill", "-x", "pi-voice-panel"], capture_output=True)
-    subprocess.run(["pkill", "-x", "pi-answer-panel"], capture_output=True)
+    # Alle 3 Panels beenden — sonst sammeln sich bei jedem Neustart weitere
+    # pi-alert-panel-Instanzen an, die dasselbe Banner mehrfach anzeigen.
+    for name in ("pi-voice-panel", "pi-answer-panel", "pi-alert-panel"):
+        subprocess.run(["pkill", "-x", name], capture_output=True)
 
 
 def start_widget(session_file: str) -> None:
