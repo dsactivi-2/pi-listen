@@ -47,6 +47,7 @@ Der Ausfall eben (Mikro-Index-Wechsel + hängender ffmpeg) hat gezeigt: Robusthe
 7. **Log-Rotation**: ✅ erledigt (10 MB/3 Backups für listen/errors/daemon.out, 50 MB für pi-events.jsonl; ENV `PI_LOG_MAX_BYTES`, `PI_EVENTS_MAX_BYTES`).
 9. **Autostart & Update**: ✅ `scripts/install-autostart.sh` (LaunchAgents) + `scripts/update.sh` + `scripts/versions.sh`.
 8. **Mikro-Watchdog-Reporting**: ✅ umgesetzt (`log_error` → `errors.log` + `alert.json` → Banner).
+9. **CI-Härtung**: ✅ wöchentlicher pip-audit (`.github/workflows/audit.yml`) + Dependabot (`.github/dependabot.yml`).
 
 ## Stufe 3 — Gut zu haben (Nice-to-have)
 
