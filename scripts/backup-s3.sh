@@ -65,8 +65,14 @@ case "$AKEY" in
     echo "$(date '+%F %T') S3_ACCESS_KEY fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
     exit 0 ;;
 esac
+case "$SKEY" in
+  ""|BITTE_EINTRAGEN*|*PLATZHALTER*)
+    echo "$(date '+%F %T') S3_SECRET_KEY fehlt/Platzhalter (in 1Password Item pi-listen-secrets eintragen) – übersprungen."
+    exit 0 ;;
+esac
 SREGION="${S3_REGION:-$(val S3_REGION)}"; SREGION="${SREGION:-eu2}"
 # AWS-CLI braucht diese Variablennamen – intern aus den generischen S3_*-Werten gesetzt (Contabo S3-kompatibel).
+unset AWS_SESSION_TOKEN AWS_PROFILE
 export AWS_ACCESS_KEY_ID="$AKEY" AWS_SECRET_ACCESS_KEY="$SKEY" AWS_DEFAULT_REGION="$SREGION"
 command -v aws >/dev/null || { echo "$(date '+%F %T') FEHLER: aws CLI fehlt (brew install awscli)"; exit 1; }
 PREFIX="${S3_PREFIX:-$(val S3_PREFIX)}"; PREFIX="${PREFIX:-pi-listen}"
