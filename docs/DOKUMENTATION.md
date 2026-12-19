@@ -448,15 +448,15 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 ## 15. Computer History & S3-Backup
 
 - **Computer History** ist im Daemon aktiviert (`scripts/launchd-cuadaemon.sh`: `serve --grant existing-profile --experimental-history`); Status: `cua-driver history status` (`enabled: true`, `health: ready`). Es speichert nur verschlüsselte Metadaten (Zeit, IDs, Tool, App, Ergebnis) — keine Screenshots, Texte, Argumente, Pfade, URLs. 7 Tage / 100 MiB, Key in der macOS-Keychain. Steuerung: `cua-driver history pause|resume|status|list|disable|delete --yes`.
-- **S3-Backup** (`scripts/backup-s3.sh`, LaunchAgent `de.activi.s3backup` täglich 03:30): synchronisiert `logs/` nach `s3://$S3_BUCKET/$S3_PREFIX/$HOST/logs/`, `~/cua-trajectories/` (Videos/Trajektorien) und optional `~/.pi/agent/sessions/` (`S3_INCLUDE_SESSIONS=0` deaktiviert); weitere Pfade per `S3_EXTRA_PATHS` (Doppelpunkt-getrennt). Konfiguration in `.env`: `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT_URL` (für S3-kompatible Anbieter wie Hetzner/R2/MinIO), `AWS_PROFILE` oder `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_DEFAULT_REGION`. Ohne `S3_BUCKET` ist der Lauf ein No-op. Bucket privat halten, Verschlüsselung/Versionierung aktivieren; `.env`/Secrets werden nie hochgeladen.
+- **S3-Backup** (`scripts/backup-s3.sh`, LaunchAgent `de.activi.s3backup` täglich 03:30): synchronisiert `logs/` nach `s3://$S3_BUCKET/$S3_PREFIX/$HOST/logs/`, `~/cua-trajectories/` (Videos/Trajektorien) und optional `~/.pi/agent/sessions/` (`S3_INCLUDE_SESSIONS=0` deaktiviert); weitere Pfade per `S3_EXTRA_PATHS` (Doppelpunkt-getrennt). Konfiguration in `.env`: `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT_URL` (Contabo: `https://eu2.contabostorage.com`), `AWS_PROFILE` oder `S3_ACCESS_KEY`/`S3_SECRET_KEY`/`S3_REGION`. Ohne `S3_BUCKET` ist der Lauf ein No-op. Bucket privat halten, Verschlüsselung/Versionierung aktivieren; `.env`/Secrets werden nie hochgeladen.
 
 
 ## 16. Secrets in 1Password (CLI)
 
-- **Item:** 1Password → Vault `Private` → `pi-listen-secrets` (Felder: SONIOX_API_KEY, DEEPGRAM_API_KEY, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_KEY, AI_GATEWAY_API_KEY sowie S3_BUCKET, S3_ENDPOINT_URL, S3_PREFIX, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, S3_INCLUDE_SESSIONS, S3_EXTRA_PATHS).
+- **Item:** 1Password → Vault `Private` → `pi-listen-secrets` (Felder: SONIOX_API_KEY, DEEPGRAM_API_KEY, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_KEY, AI_GATEWAY_API_KEY sowie S3_BUCKET, S3_ENDPOINT_URL, S3_PREFIX, S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION, S3_INCLUDE_SESSIONS, S3_EXTRA_PATHS).
 - **Vorlage:** `.env.tpl` enthält nur `op://Private/pi-listen-secrets/<Feld>`-Verweise (keine Secrets) und wird von `start.sh`, `scripts/launchd-pilisten.sh` und `scripts/backup-s3.sh` mit `op run --env-file=.env.tpl -- <cmd>` geladen.
 - **`.env`:** enthält nur nicht-geheime Konfiguration (keine API-Keys/S3-Zugänge mehr).
-- **S3-Platzhalter:** `S3_BUCKET`, `S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` stehen auf `BITTE_EINTRAGEN`; in 1Password ausfüllen (Contabo-Endpoint z. B. `https://eu2.contabostorage.com`, Region `eu2`), dann `./scripts/backup-s3.sh` testen.
+- **S3-Platzhalter:** `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` stehen auf `BITTE_EINTRAGEN`; in 1Password ausfüllen (Contabo-Endpoint z. B. `https://eu2.contabostorage.com`, Region `eu2`), dann `./scripts/backup-s3.sh` testen.
 - **Voraussetzung:** 1Password-App entsperrt, CLI-Integration aktiv (`op vault list` muss funktionieren). Der 1Password-MCP-Server ist in Pi entfernt; wir nutzen die CLI.
 
 
