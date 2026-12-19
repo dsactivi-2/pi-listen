@@ -45,10 +45,7 @@ Wechsel: `./stop.sh && ./start.sh`. Log zeigt `STT-Engine: … (exklusiv …)`.
 Für die JEV-Target-Erkennung in pi-cua (cua-driver) — in `.env`:
 
 ```
-CLOUDFLARE_ACCOUNT_ID=…
-CLOUDFLARE_API_KEY=…          # API-Token (Bearer)
-CUA_JEV_CLASSIFIER=workers-ai # optional: Workers AI statt Vercel AI Gateway
-AI_GATEWAY_API_KEY=…          # Alternative (Vercel AI Gateway JEV)
+# JEV läuft über TypeSafe direkt (TYPESAFE_API_KEY) – Cloudflare/AI-Gateway sind Altlasten und nicht nötig.
 ```
 
 Der Listener lädt `.env` in seine Umgebung → das pi-RPC-Kind erbt die Variablen.
@@ -93,8 +90,7 @@ Der Listener schickt nach dem Start automatisch `/desktop jev on` an die pi-RPC-
 `desktop_act` akzeptiert `target: "Speichern-Button"` (Klassifikator wählt das Element aus dem
 Accessibility-Baum).
 
-**Credential-Situation:** Vercel AI Gateway (`AI_GATEWAY_API_KEY`) → 401, Cloudflare Workers AI
-(`CUA_JEV_CLASSIFIER=workers-ai`) → 402 (AI-Gateway-Guthaben leer). **TypeSafe direkt
+**Credential-Situation (historisch):** Vercel AI Gateway → 401, Cloudflare Workers AI → 402. **TypeSafe direkt
 (`TYPESAFE_API_KEY`) funktioniert** (GETESTET: choice=richtig, ~0.35 s, 0.97 confidence).
 Deshalb: `setup-jev.sh` patcht `@edlsh/cua-core/dist/jev.js` auf
 `https://api.typesafe.ai/v1/systemone` + Modell `jev-latest` und legt
