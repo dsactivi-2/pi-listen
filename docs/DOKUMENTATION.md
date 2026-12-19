@@ -167,7 +167,7 @@ Entscheidet pro Transkript, ob es an pi geht.
   - `setup-jev.sh` patcht `@edlsh/cua-core/dist/jev.js`:
     `JEV_URL = "https://api.typesafe.ai/v1/systemone"`, `JEV_MODEL = "jev-latest"`
     (beide Kopien: `~/.pi/agent/npm/…` und Projekt `AI Agent runs/pi/cua/.pi/npm/…`).
-  - `.env`: `TYPESAFE_API_KEY=…`; `AI_GATEWAY_API_KEY=`/`CUA_JEV_CLASSIFIER=` leer (401/402).
+  - `.env`: `TYPESAFE_API_KEY=…` (über 1Password); Cloudflare/AI-Gateway sind nicht mehr nötig (Altlasten entfernt).
   - Nach `pi update` ggf. `./setup-jev.sh` erneut ausführen.
 - **cua-driver Konfig (Tempo):** `~/.cua-driver/config.json` via `cua-driver call set_config`:
   `cursor.motion.timing=fitts` (vorher steady = min. 600 ms/Move), `cursor.badges=minimal`,
@@ -272,8 +272,7 @@ Lokal in `~/pi-listen/.env` (chmod 600, gitignored). Vorlage: `.env.example`.
 `DEEPGRAM_PROFANITY_FILTER=false`, `DEEPGRAM_DICTATION=false`.
 
 ### Decision-Modelle / JEV
-`TYPESAFE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` (+ Account-ID des Kontos), `CLOUDFLARE_API_KEY` (unbenutzt),
-`CUA_JEV_CLASSIFIER=` (leer), `AI_GATEWAY_API_KEY=` (leer).
+`TYPESAFE_API_KEY` (aktiv; TypeSafe direkt), `TYPESAFE_WORKSPACE_ID`; Cloudflare/AI-Gateway entfernt.
 
 ---
 
@@ -453,7 +452,7 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 
 ## 16. Secrets in 1Password (CLI)
 
-- **Item:** 1Password → Vault `Private` → `pi-listen-secrets` (Felder: SONIOX_API_KEY, DEEPGRAM_API_KEY, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_KEY, AI_GATEWAY_API_KEY sowie S3_BUCKET, S3_ENDPOINT_URL, S3_PREFIX, S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION, S3_INCLUDE_SESSIONS, S3_EXTRA_PATHS).
+- **Item:** 1Password → Vault `pi-listen` → `pi-listen-secrets` (Secrets + S3/Contabo + TYPESAFE_API_KEY/WORKSPACE_ID; Cloudflare/AI-Gateway entfernt).
 - **Vorlage:** `.env.tpl` enthält nur `op://Private/pi-listen-secrets/<Feld>`-Verweise (keine Secrets) und wird von `start.sh`, `scripts/launchd-pilisten.sh` und `scripts/backup-s3.sh` mit `op run --env-file=.env.tpl -- <cmd>` geladen.
 - **`.env`:** enthält nur nicht-geheime Konfiguration (keine API-Keys/S3-Zugänge mehr).
 - **S3-Platzhalter:** `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` stehen auf `BITTE_EINTRAGEN`; in 1Password ausfüllen (Contabo-Endpoint z. B. `https://eu2.contabostorage.com`, Region `eu2`), dann `./scripts/backup-s3.sh` testen.

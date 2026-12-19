@@ -61,7 +61,7 @@ Audio-Datei-Test (ohne Mikro): `.venv/bin/python pi_listen.py --engine deepgram 
 - Deepgram: `diarize` + `diarize_model` nie kombinieren (HTTP 400); `keywords` nicht bei Nova 3 (→ `DEEPGRAM_KEYTERMS`);
   `redact`/`dictation` nicht für `de`.
 - JEV: TypeSafe direct (`TYPESAFE_API_KEY`, `~/.pi/agent/cua.json`, `setup-jev.sh` patcht cua-core); nach `pi update`
-  `./setup-jev.sh` erneut. `AI_GATEWAY_API_KEY`/`CUA_JEV_CLASSIFIER` bewusst leer (401/402).
+  `./setup-jev.sh` erneut. Cloudflare/AI-Gateway sind Altlasten (entfernt); JEV läuft nur über `TYPESAFE_API_KEY` (TypeSafe direkt).
 - Wake-Modus (`PI_STT_ACTIVE=wake`): nur openWakeWord weckt; Transkript-Weckwörter („Pi") nur bei `always`.
 - Standard-Engine ist Deepgram; Soniox nur Reserve. `wake`-Modus nur mit Deepgram implementiert.
 - Headless Voice-pi: keine Sprachausgabe — Antwort-Panel + Logs beobachten.
