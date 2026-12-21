@@ -31,7 +31,7 @@ oder `bash` (API). Antworten in 3 AppKit-Panels (Verlauf, Antwort 20 s, Fehler-B
 cd ~/pi-listen
 ./start.sh ; ./stop.sh
 tail -f logs/listen.log ; tail -f logs/errors.log
-python3 -m unittest discover -s tests -v   # 26 Unit-Tests
+python3 -m unittest discover -s tests -v   # 36 Unit-Tests
 ./tests/smoke.sh                             # lokal: Syntax + Tests + Wake-Simulation
 python3 -m py_compile pi_listen.py wake_oww.py
 for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done

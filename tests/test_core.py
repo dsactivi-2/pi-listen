@@ -224,6 +224,43 @@ class TestMicWatchdog(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertEqual(proc.killed, 1)
 
+    def test_switch_disarms_no_repeat(self):
+        proc = FakeProc()
+        logs = []
+        names = iter(["Mikro A", "Mikro B", "Mikro B"])
+        wd = pl.MicWatchdog(get_name=lambda: next(names), log_fn=logs.append, error_fn=lambda *_: None)
+        wd.attach(proc, "Mikro A")
+        wd.last = 100.0
+        self.assertIsNone(wd.check(now=101.0))
+        self.assertEqual(wd.check(now=102.0), "switch")
+        self.assertEqual(proc.killed, 1)
+        self.assertIsNone(wd.proc)
+        self.assertIsNone(wd.check(now=103.0))
+        self.assertEqual(proc.killed, 1)
+        self.assertEqual(len(logs), 1)
+
+    def test_first_touch_ends_startup_grace(self):
+        proc = FakeProc()
+        errors = []
+        wd = pl.MicWatchdog(
+            get_name=lambda: "Mikro A",
+            timeout=6.0,
+            startup_grace=15.0,
+            log_fn=lambda *_: None,
+            error_fn=errors.append,
+        )
+        wd.attach(proc, "Mikro A")
+        wd._attached_at = 100.0
+        wd.last = 100.0
+        self.assertIsNone(wd.check(now=107.0))
+        with mock.patch.object(pl.time, "time", return_value=107.0):
+            wd.touch()
+        self.assertTrue(wd._got_data)
+        self.assertIsNone(wd.check(now=112.9))
+        self.assertEqual(wd.check(now=113.1), "timeout")
+        self.assertEqual(proc.killed, 1)
+        self.assertEqual(len(errors), 1)
+
     def test_touch_resets_timeout(self):
         wd = pl.MicWatchdog(get_name=lambda: "Mikro A", log_fn=lambda *_: None, error_fn=lambda *_: None)
         wd.last = time.time() - 10
@@ -248,6 +285,34 @@ class TestMicWatchdog(unittest.TestCase):
         self.assertEqual(proc.killed, 0)
 
 
+
+
+class TestStopWidget(unittest.TestCase):
+    def test_kills_all_three_panels(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((list(cmd), kwargs))
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(pl.subprocess, "run", side_effect=fake_run):
+            pl.stop_widget()
+        names = [cmd[2] for cmd, _ in calls if cmd[:2] == ["pkill", "-x"]]
+        self.assertEqual(names, ["pi-voice-panel", "pi-answer-panel", "pi-alert-panel"])
+        self.assertTrue(all(kw.get("capture_output") for _, kw in calls))
+
+
+class TestFileChunks(unittest.TestCase):
+    def test_splits_pcm_without_sleep(self):
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            f.write(b"a" * 5000)
+            path = f.name
+        try:
+            chunks = list(pl.file_chunks(path, realtime=False))
+            self.assertEqual([len(c) for c in chunks], [2048, 2048, 904])
+            self.assertEqual(b"".join(chunks), b"a" * 5000)
+        finally:
+            Path(path).unlink(missing_ok=True)
 
 
 class TestRotateLog(unittest.TestCase):
