@@ -57,9 +57,11 @@ Kein Hermes, kein TTS. Die Antwort/Ergebnisse erscheinen in schwebenden Textfens
              └─► bash (curl/python, `open -a Safari`, …)
 
      Fenster (AppKit, immer vorn):
-       pi-voice-panel   Verlauf DU/PI (liest Session-JSONL)
+       pi-voice-panel   Verlauf als Chat (DU blau rechts / PI grün links, Werkzeug-Chips),
+                        liest Session-JSONL; ein-/ausblendbar über runtime/panels.json
+                        (Menüleisten-Schalter in menubar/)
        pi-answer-panel  letzte pi-Antwort groß, löscht sich nach PI_ANSWER_HIDE_S
-       pi-alert-panel   rotes Fehler-Banner (liest runtime/alert.json)
+       pi-alert-panel   Fehlerkarte oben mittig (liest runtime/alert.json), Klick schließt
 ```
 
 **Ablauf im Wake-Modus (`PI_STT_ACTIVE=wake`, Standard):**
