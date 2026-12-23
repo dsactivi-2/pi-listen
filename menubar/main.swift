@@ -478,6 +478,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         perform { setVoicePanelVisible(target) }
     }
 
+    /// Beenden. Der LaunchAgent hat `KeepAlive` — ohne Bootout würde launchd die App sofort
+    /// wieder starten und „Beenden“ wäre wirkungslos.
+    @objc private func menuQuit() {
+        _ = shell("launchctl bootout gui/$(id -u)/de.activi.pilistenswitch 2>/dev/null")
+        NSApp.terminate(nil)
+    }
+
     @objc private func menuSTT() { perform { setSTT(always: !sttAlways()) } }
     @objc private func menuTTS() { perform { setTTS(!ttsEnabled()) } }
     @objc private func menuCUA() { perform { setComputerUse(!computerUseRunning()) } }
@@ -575,8 +582,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(repoItem)
 
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Menüleisten-Schalter beenden",
-                                action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let quitItem = NSMenuItem(title: "Beenden (bis zum nächsten Login)",
+                                  action: #selector(menuQuit), keyEquivalent: "q")
+        quitItem.target = self
+        quitItem.toolTip = "Entlädt den LaunchAgent, damit launchd die App nicht sofort neu startet."
+        menu.addItem(quitItem)
 
         // Menü nur beim Rechtsklick anzeigen, nicht dauerhaft am StatusItem hängen.
         statusItem.menu = menu

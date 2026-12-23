@@ -14,8 +14,13 @@ keine Fremd-App (kein SwiftBar/xbar), gebaut mit `swiftc` wie die Panels in `wid
 - **Klick links** — umschalten (an ⇄ aus)
 - **Klick rechts** — Menü: Status, Weckwort-Alter, Ein-/Ausschalten, **Neu starten**,
   **Transkription dauerhaft**, **Sprechen**, **Computer Use**, **Verlauf-Fenster**
-  (Häkchen = an/sichtbar), Log öffnen, Repo im Finder, Schalter beenden
-- **Symbol** — grünes `mic.fill` = an, graues `mic.slash` = aus, `hourglass` = schaltet gerade um
+  (Häkchen = an/sichtbar), Log öffnen, Repo im Finder, Beenden
+- **Symbol** — JobStep-Figur (Pet) bei voller Deckkraft = an, bei 35 % = aus,
+  `hourglass` = schaltet gerade um
+- **Beenden** — Menüeintrag „Beenden (bis zum nächsten Login)“ entlädt zuerst den LaunchAgent;
+  sonst würde `KeepAlive` die App sofort neu starten. Wieder starten:
+  `open menubar/pi-listen-switch.app` oder
+  `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/de.activi.pilistenswitch.plist`
 
 ## Was der Schalter tut
 
