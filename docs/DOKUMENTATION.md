@@ -13,8 +13,9 @@ Remote: `https://github.com/dsactivi-2/pi-listen`
 > eine eigene **pi**-Instanz (Agent) liest den Text und **handelt** auf dem Mac
 > (Maus, Tastatur, Bildschirm über **cua-driver**; API-Aufrufe über `bash`).
 
-Kein Hermes, kein TTS. Die Antwort/Ergebnisse erscheinen in schwebenden Textfenstern
-(Verlauf, Antwort-Panel, Fehler-Banner) und im Log.
+Kein Hermes. Die Antwort/Ergebnisse erscheinen in schwebenden Textfenstern
+(Verlauf, Antwort-Panel, Fehler-Karte) und im Log; optional liest pi sie vor
+(Schalter „Sprechen“, siehe §18).
 
 **Beteiligte Systeme**
 
@@ -57,9 +58,11 @@ Kein Hermes, kein TTS. Die Antwort/Ergebnisse erscheinen in schwebenden Textfens
              └─► bash (curl/python, `open -a Safari`, …)
 
      Fenster (AppKit, immer vorn):
-       pi-voice-panel   Verlauf DU/PI (liest Session-JSONL)
+       pi-voice-panel   Verlauf als Chat (DU blau rechts / PI grün links, Werkzeug-Chips),
+                        liest Session-JSONL; ein-/ausblendbar über runtime/panels.json
+                        (Menüleisten-Schalter in menubar/)
        pi-answer-panel  letzte pi-Antwort groß, löscht sich nach PI_ANSWER_HIDE_S
-       pi-alert-panel   rotes Fehler-Banner (liest runtime/alert.json)
+       pi-alert-panel   Fehlerkarte oben mittig (liest runtime/alert.json), Klick schließt
 ```
 
 **Ablauf im Wake-Modus (`PI_STT_ACTIVE=wake`, Standard):**
@@ -252,10 +255,11 @@ Lokal in `~/pi-listen/.env` (chmod 600, gitignored). Vorlage: `.env.example`.
 |---|---|---|
 | `PI_STT_ENGINE` | `deepgram` (Code-Default) | `deepgram` oder `soniox` — exklusiv |
 | `PI_STT_ACTIVE` | `always` (Code) / `.env`=wake | `always` = STT läuft dauerhaft; `wake` = Deepgram erst bei Wake (Fenster) |
+| `PI_TTS_VOICE` | leer | Stimme für „Sprechen“ (`say -v`, z. B. `Anna`); leer = Systemstimme |
 | `PI_LANG` | `de` | `de` oder `auto` (`multi` für Deepgram) |
 | `PI_VOICE_WIDGET` | `true` | Panels an/aus |
 | `PI_ANSWER_HIDE_S` | `20` | Antwort-Panel: Sekunden bis leer/weg |
-| `PI_ALERT_HIDE_S` | `25` | Alert-Banner-Dauer (in `.env`/`.env.example`) |
+| `PI_ALERT_HIDE_S` | `25` | Fehlerkarte: Dauer in Sekunden (in `.env`/`.env.example`) |
 | `PI_VOICE_TOOLS` | `desktop_observe,desktop_act,desktop_driver,bash,read` | Tool-Allowlist der Voice-pi |
 | `PI_GATE_*`, `PI_WAKE_WORD` | s. 3.3 | Intent Gate |
 | `PI_WAKE_OWW*` | `true` / `alexa` / `0.6` / `2` | lokaler Wecker (an, Modell, Threshold, Cooldown; 0.5 zu fehleranfällig → 0.6) |
@@ -344,7 +348,7 @@ Das Antwort-Panel zeigt die letzte Antwort ~20 s; Verlauf im `pi-voice-panel`.
 
 ## 10. Grenzen / bekannte Einschränkungen
 
-- Voice-pi ist **headless** (kein TTS → keine akustische Antwort). „Du" = diese Session ≠ Voice-pi-Session.
+- Voice-pi ist **headless**; eine akustische Antwort gibt es nur mit dem Schalter „Sprechen“ (§18). „Du" = diese Session ≠ Voice-pi-Session.
 - `PI_STT_ACTIVE=wake`: nur Deepgram; Transkript-Weckwörter funktionieren nur mit `always`.
 - openWakeWord: nur vortrainierte Modelle (engl.); `alexa` = aktiv; eigenes Wort aufwändig/Porcupine.
 - Gate-Fenster ist rein zeitbasiert (120 s); Pause >120 s → Weckwort nötig.
@@ -472,3 +476,30 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 - **Trajektorien-Aufnahme mit Video:** Der LaunchAgent `de.activi.cuadaemon` startet nach dem Daemon automatisch `cua-driver recording start ~/cua-trajectories --video` (Status: `cua-driver recording status` → `Recording: enabled`). Damit werden CUA-Aktionen mit Screenshots + Bildschirmvideo (`recording.mp4`) in `~/cua-trajectories/turn-…` aufgezeichnet. `./scripts/backup-s3.sh` lädt `~/cua-trajectories/` mit in den S3-Bucket (`s3://cua/pi-listen/<host>/cua-trajectories/`).
 - **Render:** `cua-driver recording render ~/cua-trajectories/<name> <out>.mp4`; Stoppen: `cua-driver recording stop`.
 - Hinweis: Video/Screenshots können private Inhalte enthalten; `~/cua-trajectories` nicht ins Git; S3-Bucket privat halten; Speicherplatz beobachten (Aufnahmen wachsen).
+
+## 18. Menüleisten-Schalter (`menubar/`)
+
+Symbol in der Menüleiste: **links Klick** = Listener an/aus, **rechts Klick** = Menü.
+„an" gilt nur, wenn Listener, Mikrofon-Aufnahme und (falls aktiv) der Weckwort-Wecker
+wirklich laufen — der Schalter zeigt nie „an", was nicht läuft.
+
+```bash
+./menubar/build.sh                     # → ~/Applications/pi-listen Switch.app
+SW="$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch"
+"$SW" --status                          # "an"/"aus", Exit 0 nur wenn wirklich an
+"$SW" --on | --off | --restart
+"$SW" --tts on|off                      # Sprechen (wirkt sofort)
+"$SW" --stt wake|always                  # Transkription (startet den Listener neu)
+"$SW" --cua on|off                       # Computer Use (CUA-Daemon)
+```
+
+| Menüeintrag | Wirkung | Ablage |
+| --- | --- | --- |
+| Einschalten/Ausschalten | Listener starten/stoppen (`launchctl` + `stop.sh`) | LaunchAgent `de.activi.pilisten` |
+| Neu starten | behebt „Wecker lebt, hört aber nichts" | — |
+| Transkription dauerhaft | `wake` ↔ `always` | `PI_STT_ACTIVE` in `.env`, danach Neustart |
+| Sprechen | pi liest Antworten über macOS `say` vor | `runtime/toggles.json` (`{"tts":true}`), wirkt sofort |
+| Computer Use | CUA-Daemon an/aus | LaunchAgent `de.activi.cuadaemon` |
+| Verlauf-Fenster | Panel ein-/ausblenden | `runtime/panels.json` (`{"voice":"shown"|"hidden"}`) |
+
+`runtime/toggles.json` und `runtime/panels.json` sind Laufzeit-Zustand: gitignoriert, keine Secrets.

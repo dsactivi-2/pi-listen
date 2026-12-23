@@ -5,7 +5,9 @@
 - Streamt Audio zu Soniox (stt-rt-v6, Endpoint Detection -> <end>-Token).
 - Finale Tokens werden gesammelt; bei <end> (oder Stille-Fallback) geht der
   Satz als prompt an eine laufende "pi --mode rpc"-Session.
-- Kein TTS, kein Hermes. pi liest/handelt selbst (cua-driver-Tools etc.).
+- Kein Hermes. pi liest/handelt selbst (cua-driver-Tools etc.).
+- TTS ist optional: Schalter "Sprechen" in runtime/toggles.json (Menuleisten-Schalter),
+  Stimme ueber PI_TTS_VOICE. Standard: aus, es wird nichts vorgelesen.
 """
 from __future__ import annotations
 
@@ -77,6 +79,49 @@ def notify(title: str, text: str) -> None:
 
 ERROR_FILE = LOGS / "errors.log"
 ALERT_FILE = HERE / "runtime" / "alert.json"
+
+# Laufzeit-Schalter, die der Menuleisten-Schalter (menubar/) schreibt. Bewusst keine
+# Secrets, nur Booleans — darum eine eigene, gitignorierte Datei neben alert.json.
+TOGGLES_FILE = HERE / "runtime" / "toggles.json"
+
+_tts_proc: subprocess.Popen | None = None
+
+
+def toggles() -> dict:
+    """Laufzeit-Schalter lesen; fehlende oder kaputte Datei = alles aus."""
+    try:
+        data = json.loads(TOGGLES_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def tts_enabled() -> bool:
+    """Soll pi die Antworten vorlesen?"""
+    return bool(toggles().get("tts"))
+
+
+def speak(text: str) -> None:
+    """Antwort vorlesen, wenn der Schalter "Sprechen" an ist.
+
+    Nicht blockierend (eigener Prozess), gekuerzt und ohne Markdown-Zeichen (auch
+    Ueberschriften ab der zweiten Zeile); eine laufende Ansage wird abgebrochen,
+    damit sich Antworten nicht ueberlagern.
+    """
+    global _tts_proc
+    if not tts_enabled():
+        return
+    plain = re.sub(r"\*\*|`|^#+\s*", "", text, flags=re.MULTILINE).strip().replace("\n", " ")
+    if len(plain) < 3:
+        return
+    try:
+        if _tts_proc is not None and _tts_proc.poll() is None:
+            _tts_proc.terminate()
+        voice = os.environ.get("PI_TTS_VOICE", "").strip()
+        cmd = ["say"] + (["-v", voice] if voice else []) + [plain[:400]]
+        _tts_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        log(f"TTS-Fehler: {e!r}")
 
 
 def log_error(msg: str, alert: bool = True) -> None:
@@ -300,6 +345,7 @@ class PiRPC:
                     if txt:
                         log(f"pi sagt: {txt[:300]}")
                         notify("pi sagt", txt)
+                        speak(txt)
 
     def prompt(self, text: str) -> bool:
         if self.proc is None or self.proc.poll() is not None:

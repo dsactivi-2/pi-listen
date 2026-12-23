@@ -2,7 +2,9 @@
 
 **Projekt:** lokale Voice-Steuerung für macOS — Mikro → Wake-Word (openWakeWord, lokal) →
 Intent Gate → Deepgram-STT (Default) bzw. Soniox → `pi --mode rpc` (eigene Voice-Instanz) →
-cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes, kein TTS.
+cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes.
+**TTS ist optional:** der Schalter „Sprechen“ (Menüleisten-Schalter in `menubar/`, Zustand in
+`runtime/toggles.json`) lässt pi seine Antworten über macOS `say` vorlesen. Standard: aus.
 
 - **Vollständige Doku:** [`docs/DOKUMENTATION.md`](docs/DOKUMENTATION.md)
 - **Analyse & Roadmap:** [`docs/EMPFEHLUNGEN.md`](docs/EMPFEHLUNGEN.md)
@@ -77,6 +79,7 @@ cua-driver history status     # Computer History (Metadaten, verschlüsselt)
 | `pi_listen.py` | Bridge: .env, Mikro-Auto-Follow, WakeGate, Deepgram/Soniox, PiRPC, Fehlerlog/Alert |
 | `wake_oww.py` | lokaler openWakeWord-Wecker (`.venv-oww`, Modell `alexa`, schreibt `runtime/wake.ts`) |
 | `widget/` | AppKit-Panels (`main.swift` Verlauf, `answer_panel.swift`, `alert_panel.swift`) + build.sh |
+| `menubar/` | Menüleisten-Schalter (`main.swift` Listener an/aus + Verlauf ein-/ausblenden) + `build.sh` → `~/Applications/pi-listen Switch.app` |
 | `start.sh` / `stop.sh` | Daemon-Steuerung |
 | `setup-jev.sh` | JEV-Patch (cua-core → TypeSafe) + `~/.pi/agent/cua.json` |
 | `.env.example` | Vorlage aller ENV-Variablen (Doku-Tabelle in `docs/DOKUMENTATION.md` §5) |

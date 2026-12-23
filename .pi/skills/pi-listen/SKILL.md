@@ -10,7 +10,8 @@ Lokale Voice-Steuerung für macOS: Mikrofon → **openWakeWord** (lokal, Modell 
 (Weckwort + 120-s-Fenster) → **Deepgram** Live-STT (`nova-3-general`, de; alternativ Soniox `stt-rt-v6`) →
 **eigene pi-RPC-Instanz** (cwd `/Users/Shared/pi-voice`, `--no-skills --no-mcp`, Tools
 `desktop_observe,desktop_act,desktop_driver,bash,read`, JEV default ON) → **cua-driver** (Maus/Tastatur/Bildschirm)
-oder `bash` (API). Antworten in 3 AppKit-Panels (Verlauf, Antwort 20 s, Fehler-Banner 25 s). Kein Hermes, kein TTS.
+oder `bash` (API). Antworten in 3 AppKit-Panels (Verlauf, Antwort 20 s, Fehler-Karte 25 s).
+Kein Hermes. TTS optional: Schalter „Sprechen“ (Menuleisten-Schalter, Standard aus).
 
 ## Wo was liegt
 | Pfad | Inhalt |

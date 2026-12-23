@@ -4,7 +4,8 @@
 
 Das Projekt läuft: lokale Voice-Steuerung für macOS — **Wake-Word „Alexa" (openWakeWord, lokal)
 → Intent Gate → Deepgram Live-STT (`nova-3-general`, de) → eigene pi-RPC-Instanz (headless)
-→ cua-driver (Desktop) / bash (API)**. Kein Hermes, kein TTS.
+→ cua-driver (Desktop) / bash (API)**. Kein Hermes. TTS optional über den Schalter
+„Sprechen“ (Standard aus).
 
 - Repo: `~/pi-listen` · GitHub: `https://github.com/dsactivi-2/pi-listen` (public, seit 2026-12-18 getrennt von `sena-dive`)
 - Altes Repo `dsactivi-2/sena-dive`: nur noch Altstand (nicht mehr `origin`) — kann archiviert/gelöscht werden.
