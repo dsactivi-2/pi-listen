@@ -4,6 +4,7 @@ listen.pid
 __pycache__/
 *.pyc
 widget/pi-voice-panel
+menubar/pi-listen-switch.app/
 .DS_Store
 .env
 runtime/

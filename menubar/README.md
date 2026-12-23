@@ -6,7 +6,7 @@ keine Fremd-App (kein SwiftBar/xbar), gebaut mit `swiftc` wie die Panels in `wid
 ## Bauen
 
 ```bash
-./menubar/build.sh          # → ~/Applications/pi-listen Switch.app
+./menubar/build.sh          # → menubar/pi-listen-switch.app  (im Repo, gitignoriert)
 ```
 
 ## Bedienung
@@ -37,7 +37,7 @@ bzw. `start.sh`. Der Schalter pollt sie alle 1,5 s und färbt das Symbol entspre
 ## CLI (gleiche Codepfade wie die GUI)
 
 ```bash
-SW="$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch"
+SW="menubar/pi-listen-switch.app/Contents/MacOS/pi-listen-switch"
 "$SW" --status                          # "an"/"aus", Exit 0 nur wenn wirklich an
 "$SW" --on | --off | --toggle | --restart
 "$SW" --tts on|off                       # Sprechen (sofort)
@@ -51,7 +51,7 @@ auf einem anderen Mac aus einem anderen Checkout läuft.
 Diagnose des Menüleisten-Items:
 
 ```bash
-"$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch" --selftest
+"menubar/pi-listen-switch.app/Contents/MacOS/pi-listen-switch" --selftest
 # isVisible/length/Frame + ob die SF-Symbole mic.fill / mic.slash auflösen
 ```
 
@@ -63,12 +63,14 @@ Diagnose des Menüleisten-Items:
 | Symbol bleibt grau, Klick tut nichts | LaunchAgent fehlt → `./scripts/install-autostart.sh`; Tooltip zeigt die Fehlermeldung |
 | „gestartet, aber listen.pid fehlt noch" | Start dauerte > 12 s → `logs/launchd-pilisten.err` prüfen |
 | „gestoppt, aber PID … lebt noch" | `stop.sh` kam nicht durch → Tooltip/Menü zeigt die Ausgabe |
-| Schalter startet nach dem Login nicht | Autostart ist bewusst **nicht** eingerichtet (siehe unten) |
+| Schalter startet nach dem Login nicht | `./scripts/install-autostart.sh` (LaunchAgent `de.activi.pilistenswitch`, siehe unten) |
 | App startet gar nicht | Bundle neu bauen: `./menubar/build.sh` |
 
 ## Autostart
 
-Standardmäßig **nicht** eingerichtet: der Schalter startet nur, wenn er gestartet wird (Finder,
-`open "…/pi-listen Switch.app"` oder von Hand). Für Autostart entweder als Login-Objekt
-(Systemeinstellungen → Allgemein → Anmeldeobjekte) oder als LaunchAgent `de.activi.pilistenswitch`
-mit `RunAtLoad` + `KeepAlive` hinzufügen.
+Das Projekt richtet ihn mit ein: `./scripts/install-autostart.sh` schreibt den LaunchAgent
+**`de.activi.pilistenswitch`** (`RunAtLoad` + `KeepAlive`), der
+`scripts/launchd-pilistenswitch.sh` startet — der baut das Bundle bei Bedarf und läuft dann im
+Vordergrund. Der Schalter gehört damit zum Projekt wie Listener und CUA-Daemon.
+
+Von Hand starten: `open menubar/pi-listen-switch.app` (kein Dock-Symbol, nur Menüleiste).

@@ -484,8 +484,8 @@ Symbol in der Menüleiste: **links Klick** = Listener an/aus, **rechts Klick** =
 wirklich laufen — der Schalter zeigt nie „an", was nicht läuft.
 
 ```bash
-./menubar/build.sh                     # → ~/Applications/pi-listen Switch.app
-SW="$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch"
+./menubar/build.sh                     # → menubar/pi-listen-switch.app (im Repo, gitignoriert)
+SW="menubar/pi-listen-switch.app/Contents/MacOS/pi-listen-switch"
 "$SW" --status                          # "an"/"aus", Exit 0 nur wenn wirklich an
 "$SW" --on | --off | --restart
 "$SW" --tts on|off                      # Sprechen (wirkt sofort)
@@ -501,5 +501,8 @@ SW="$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch"
 | Sprechen | pi liest Antworten über macOS `say` vor | `runtime/toggles.json` (`{"tts":true}`), wirkt sofort |
 | Computer Use | CUA-Daemon an/aus | LaunchAgent `de.activi.cuadaemon` |
 | Verlauf-Fenster | Panel ein-/ausblenden | `runtime/panels.json` (`{"voice":"shown"|"hidden"}`) |
+
+Autostart: `./scripts/install-autostart.sh` legt den LaunchAgent **`de.activi.pilistenswitch`**
+an (`RunAtLoad` + `KeepAlive`) — der Schalter gehört wie Listener und CUA-Daemon zum Projekt.
 
 `runtime/toggles.json` und `runtime/panels.json` sind Laufzeit-Zustand: gitignoriert, keine Secrets.

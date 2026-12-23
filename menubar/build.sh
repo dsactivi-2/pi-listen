@@ -1,15 +1,15 @@
 #!/bin/bash
-# Baut den Menüleisten-Schalter und legt ein App-Bundle in ~/Applications ab.
+# Baut den Menüleisten-Schalter als App-Bundle IM Repo — wie die Panel-Binaries in widget/.
 #
-#   ./menubar/build.sh      → ~/Applications/pi-listen Switch.app
+#   ./menubar/build.sh   → menubar/pi-listen-switch.app
 #
-# Das Bundle ist ein LSUIElement (Agent) — kein Dock-Symbol, nur Menüleiste.
+# Das Bundle ist ein LSUIElement (Agent): kein Dock-Symbol, nur Menüleiste.
+# Der Bundle-Ordner ist gitignoriert (gebaut wird lokal); im Repo liegt der Quelltext.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 BIN="pi-listen-switch"
-APP_NAME="pi-listen Switch"
-DEST="$HOME/Applications/$APP_NAME.app"
+DEST="$PWD/pi-listen-switch.app"
 CONTENTS="$DEST/Contents"
 
 rm -rf "$DEST"
@@ -49,8 +49,9 @@ codesign --force --sign - "$DEST" >/dev/null 2>&1 || true
 echo "gebaut: $DEST"
 set +e
 "$CONTENTS/MacOS/$BIN" --status >/dev/null 2>&1
-case $? in
+RC=$?
+case "$RC" in
   0) echo "Status: an" ;;
   1) echo "Status: aus" ;;
-  *) echo "WARNUNG: Status nicht ermittelbar (Exit $?) — Binary/Start prüfen" ;;
+  *) echo "WARNUNG: Status nicht ermittelbar (Exit $RC) — Binary/Start prüfen" ;;
 esac
