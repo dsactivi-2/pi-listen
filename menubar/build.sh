@@ -47,4 +47,10 @@ PLIST
 codesign --force --sign - "$DEST" >/dev/null 2>&1 || true
 
 echo "gebaut: $DEST"
-"$CONTENTS/MacOS/$BIN" --status >/dev/null 2>&1 && echo "Status: an" || echo "Status: aus"
+set +e
+"$CONTENTS/MacOS/$BIN" --status >/dev/null 2>&1
+case $? in
+  0) echo "Status: an" ;;
+  1) echo "Status: aus" ;;
+  *) echo "WARNUNG: Status nicht ermittelbar (Exit $?) — Binary/Start prüfen" ;;
+esac

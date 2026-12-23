@@ -104,13 +104,14 @@ def tts_enabled() -> bool:
 def speak(text: str) -> None:
     """Antwort vorlesen, wenn der Schalter "Sprechen" an ist.
 
-    Nicht blockierend (eigener Prozess), gekuerzt und ohne Markdown-Zeichen; eine
-    laufende Ansage wird abgebrochen, damit sich Antworten nicht ueberlagern.
+    Nicht blockierend (eigener Prozess), gekuerzt und ohne Markdown-Zeichen (auch
+    Ueberschriften ab der zweiten Zeile); eine laufende Ansage wird abgebrochen,
+    damit sich Antworten nicht ueberlagern.
     """
     global _tts_proc
     if not tts_enabled():
         return
-    plain = re.sub(r"\*\*|`|^#+\s*", "", text).strip().replace("\n", " ")
+    plain = re.sub(r"\*\*|`|^#+\s*", "", text, flags=re.MULTILINE).strip().replace("\n", " ")
     if len(plain) < 3:
         return
     try:

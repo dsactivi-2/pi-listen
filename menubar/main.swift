@@ -441,8 +441,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Aktion im Hintergrund ausführen und danach ehrlich neu zeichnen.
-    /// `checkHealth: false` für Schalter, die nichts mit dem Listener zu tun haben.
-    private func perform(checkHealth: Bool = true, _ work: @escaping () -> String) {
+    /// `expectOn` nur setzen, wenn die Aktion den Listener an- oder abschalten soll —
+    /// sonst würde ein gewolltes „aus“ als Fehler gemeldet.
+    private func perform(expectOn: Bool? = nil, _ work: @escaping () -> String) {
         guard !busy else { return }
         busy = true
         drawBusy()
@@ -454,8 +455,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let after = health()
                 if message.hasPrefix("Fehler") {
                     self.lastError = message
-                } else if checkHealth && !after.isOn {
-                    self.lastError = "nicht eingeschaltet (\(after.note ?? "unbekannt"))"
+                } else if let expectOn, after.isOn != expectOn {
+                    self.lastError = "unerwarteter Zustand (\(after.note ?? "unbekannt"))"
                 } else {
                     self.lastError = nil
                 }
@@ -466,20 +467,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func toggle() {
         let wasOn = health().isOn
-        perform { wasOn ? turnOff() : turnOn() }
+        perform(expectOn: !wasOn) { wasOn ? turnOff() : turnOn() }
     }
 
     @objc private func menuToggle() { toggle() }
-    @objc private func menuRestart() { perform { restart() } }
+    @objc private func menuRestart() { perform(expectOn: true) { restart() } }
 
     @objc private func menuToggleVerlauf() {
         let target = !voicePanelVisible()
-        perform(checkHealth: false) { setVoicePanelVisible(target) }
+        perform { setVoicePanelVisible(target) }
     }
 
     @objc private func menuSTT() { perform { setSTT(always: !sttAlways()) } }
-    @objc private func menuTTS() { perform(checkHealth: false) { setTTS(!ttsEnabled()) } }
-    @objc private func menuCUA() { perform(checkHealth: false) { setComputerUse(!computerUseRunning()) } }
+    @objc private func menuTTS() { perform { setTTS(!ttsEnabled()) } }
+    @objc private func menuCUA() { perform { setComputerUse(!computerUseRunning()) } }
 
     @objc private func openLog() {
         let daemon = "\(repoPath)/logs/daemon.out"

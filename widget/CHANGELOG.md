@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — 2026-12-22 (Fixes nach Review)
+
+- Fix: nach 60 Blöcken blieb das Panel stehen — das Nachrichtenfenster gleitet jetzt korrekt weiter
+- Fix: der „keine Session“-Platzhalter verdeckte die erste echte Nachricht
+- Fix: die Alarm-Karte ignoriert Einträge vor dem Panel-Start jetzt wirklich (`ts >= startTime`)
+- Fix: ein neuer Alarm wurde vom Ausblenden des vorherigen versteckt (Race)
+
 ## 0.2.0 — 2026-12-22
 
 **Verlauf-Panel neu gestaltet** (`main.swift`)

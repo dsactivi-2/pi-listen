@@ -144,7 +144,7 @@ final class App: NSObject, NSApplicationDelegate {
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
            let ts = obj["ts"] as? Double,
            let text = obj["text"] as? String, !text.isEmpty,
-           ts != lastTs, ts >= startTime - 60 {
+           ts != lastTs, ts >= startTime {          // kein Nachtrag alter Einträge
             lastTs = ts
             show(text)
         }
@@ -175,7 +175,8 @@ final class App: NSObject, NSApplicationDelegate {
             ctx.duration = 0.25
             window.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
-            self?.window.orderOut(nil)
+            // Nur ausblenden, wenn nicht zwischenzeitlich ein neuer Alarm kam.
+            if let self, !self.visibleNow { self.window.orderOut(nil) }
         })
     }
 }

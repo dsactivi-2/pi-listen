@@ -215,9 +215,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var statusLabel: NSTextField!
 
     /// Aus der Session gelesene Blöcke und wie viele davon schon gezeichnet sind.
-    struct Block { let who: String?; let text: String; let isUser: Bool; let isTool: Bool }
+    struct Block: Equatable { let who: String?; let text: String; let isUser: Bool; let isTool: Bool }
+    /// Höchstens so viele Blöcke gleichzeitig anzeigen (das Fenster gleitet mit).
+    static let maxBlocks = 60
     var blocks: [Block] = []
     var renderedRows = 0
+    /// Steht der „keine Session“-Platzhalter im Fenster?
+    var placeholderDrawn = false
     var lastStamp = ""
     var hiddenByUser = false
     var tickCount = 0
@@ -407,12 +411,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: sessionPath),
               let size = attrs[.size] as? UInt64,
               let date = attrs[.modificationDate] as? Date else {
-            if renderedRows == 0 {
+            if !placeholderDrawn {
                 statusLabel.stringValue = "keine Session gefunden"
                 statusDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
                 addRow(Bubble(text: "Keine Session-Datei gefunden.\nStarte das Panel mit:\n  ./run.sh /pfad/zur/session.jsonl",
                               who: nil, isUser: false, isTool: false), alignRight: false)
-                renderedRows = 1
+                placeholderDrawn = true
             }
             return
         }
@@ -422,17 +426,29 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         guard let data = FileManager.default.contents(atPath: sessionPath),
               let text = String(data: data, encoding: .utf8) else { return }
-        blocks = parse(text)
-
+        let parsed = parse(text)
+        let window = Array(parsed.suffix(Self.maxBlocks))
         let atBottom = scroll.documentVisibleRect.maxY >= doc.bounds.maxY - 60
-        if force { renderedRows = 0; stack.arrangedSubviews.forEach { $0.removeFromSuperview() } }
-        guard blocks.count > renderedRows else { return }
 
+        // Neu zeichnen, wenn erzwungen, der Platzhalter noch steht, das Fenster kürzer
+        // wird oder gleitet (dann ist der erste Block ein anderer). Sonst nur anhängen.
+        let slid = blocks.count == Self.maxBlocks && window.first != blocks.first
+        let needsRedraw = force || placeholderDrawn || window.count < blocks.count || slid
+        placeholderDrawn = false
+        blocks = window
+        if needsRedraw {
+            renderedRows = 0
+            stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        }
+        guard blocks.count > renderedRows else {
+            if needsRedraw { scrollToBottom() }
+            return
+        }
         for b in blocks[renderedRows...] {
             addRow(Bubble(text: b.text, who: b.who, isUser: b.isUser, isTool: b.isTool), alignRight: b.isUser)
         }
         renderedRows = blocks.count
-        if force || atBottom { scrollToBottom() }
+        if needsRedraw || atBottom { scrollToBottom() }
     }
 
     /// Ans Ende scrollen. Bewusst ohne `scrollToEndOfDocument`: das löst bei einem
@@ -487,7 +503,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         }
-        return Array(out.suffix(60))
+        return out
     }
 }
 

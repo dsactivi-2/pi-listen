@@ -51,6 +51,14 @@ class TogglesTest(unittest.TestCase):
         self.assertNotIn("*", argv[-1])
         self.assertNotIn("`", argv[-1])
 
+    def test_sprechen_entfernt_auch_ueberschriften_ab_zeile_zwei(self) -> None:
+        pi_listen.TOGGLES_FILE.write_text(json.dumps({"tts": True}), encoding="utf-8")
+        with mock.patch("pi_listen.subprocess.Popen") as popen:
+            pi_listen.speak("Ergebnis:\n## Details\n### Noch tiefer")
+        gesprochen = popen.call_args[0][0][-1]
+        self.assertNotIn("#", gesprochen)
+        self.assertIn("Details", gesprochen)
+
     def test_leerer_text_wird_nicht_vorgelesen(self) -> None:
         pi_listen.TOGGLES_FILE.write_text(json.dumps({"tts": True}), encoding="utf-8")
         with mock.patch("pi_listen.subprocess.Popen") as popen:
