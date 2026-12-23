@@ -46,6 +46,15 @@ let wakeStaleSeconds: TimeInterval = 24 * 3600
 /// Sichtbarkeit der schwebenden Fenster. Der Schalter schreibt, das Panel liest.
 let panelsStatePath = "\(repoPath)/runtime/panels.json"
 
+/// Laufzeit-Schalter (Sprechen) — der Listener liest sie bei jeder Antwort neu.
+let togglesPath = "\(repoPath)/runtime/toggles.json"
+
+/// CUA-Daemon für "Computer Use" (Maus/Tastatur/Bildschirm).
+let cuaLabel = "de.activi.cuadaemon"
+let cuaBin = FileManager.default.isExecutableFile(atPath: "/Applications/CuaDriver.app/Contents/MacOS/cua-driver")
+    ? "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
+    : "cua-driver"
+
 // MARK: - Shell
 
 struct ShellResult {
@@ -239,6 +248,103 @@ func voicePanelVisible() -> Bool {
     return value != "hidden"
 }
 
+// MARK: - Schalter: Sprechen, Transkription, Computer Use
+
+func readToggles() -> [String: Any] {
+    guard let data = FileManager.default.contents(atPath: togglesPath),
+          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    else { return [:] }
+    return obj
+}
+
+private func writeToggle(_ key: String, _ value: Bool) -> Bool {
+    var obj = readToggles()
+    obj[key] = value
+    do {
+        try FileManager.default.createDirectory(atPath: "\(repoPath)/runtime", withIntermediateDirectories: true)
+        let data = try JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])
+        try data.write(to: URL(fileURLWithPath: togglesPath), options: .atomic)
+        return true
+    } catch {
+        return false
+    }
+}
+
+/// Sprechen (TTS): pi liest seine Antworten vor. Wirkt sofort, ohne Neustart.
+func ttsEnabled() -> Bool { (readToggles()["tts"] as? Bool) ?? false }
+
+func setTTS(_ on: Bool) -> String {
+    guard writeToggle("tts", on) else { return "Fehler: \(togglesPath) nicht schreibbar" }
+    return on ? "Sprechen an — pi liest Antworten vor" : "Sprechen aus"
+}
+
+/// Transkription: dauerhaft (immer mitschreiben) oder nur nach Weckwort.
+/// Steht als `PI_STT_ACTIVE` in der .env und wirkt erst nach einem Neustart.
+func sttAlways() -> Bool {
+    guard let text = try? String(contentsOfFile: "\(repoPath)/.env", encoding: .utf8) else { return false }
+    for line in text.split(separator: "\n") where line.hasPrefix("PI_STT_ACTIVE=") {
+        return line.dropFirst("PI_STT_ACTIVE=".count).trimmingCharacters(in: .whitespaces) == "always"
+    }
+    return false
+}
+
+func setSTT(always: Bool) -> String {
+    let path = "\(repoPath)/.env"
+    guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+        return "Fehler: .env nicht lesbar"
+    }
+    var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    let wanted = "PI_STT_ACTIVE=" + (always ? "always" : "wake")
+    var found = false
+    for (i, line) in lines.enumerated() where line.hasPrefix("PI_STT_ACTIVE=") {
+        lines[i] = wanted
+        found = true
+    }
+    if !found { lines.append(wanted) }
+    do {
+        try lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        _ = shell("chmod 600 '\(path)'")            // Rechte der .env erhalten
+    } catch {
+        return "Fehler: .env nicht schreibbar"
+    }
+    _ = restart()                                    // ENV wirkt erst beim Start
+    let mode = always ? "dauerhaft" : "nur nach Weckwort"
+    return health().isOn ? "Transkription \(mode) (neu gestartet)"
+                         : "Transkription \(mode) gesetzt, aber Neustart fehlgeschlagen"
+}
+
+/// Computer Use: der CUA-Daemon steuert Maus/Tastatur/Bildschirm.
+func computerUseRunning() -> Bool {
+    shell("'\(cuaBin)' status 2>/dev/null | grep -q 'daemon is running'").status == 0
+}
+
+func setComputerUse(_ on: Bool) -> String {
+    let domain = "gui/$(id -u)"
+    if on {
+        let plist = "\(NSHomeDirectory())/Library/LaunchAgents/\(cuaLabel).plist"
+        if shell("launchctl print \(domain)/\(cuaLabel) >/dev/null 2>&1").status == 0 {
+            _ = shell("launchctl kickstart \(domain)/\(cuaLabel) 2>&1")
+        } else if FileManager.default.fileExists(atPath: plist) {
+            let r = shell("launchctl bootstrap \(domain) '\(plist)' 2>&1")
+            if r.status != 0 { return "Fehler: \(oneLine(r.out))" }
+        } else {
+            return "Fehler: LaunchAgent \(cuaLabel) fehlt — ./scripts/install-autostart.sh ausführen"
+        }
+        for _ in 0..<50 {
+            if computerUseRunning() { return "Computer Use an" }
+            usleep(300_000)
+        }
+        return "Fehler: CUA-Daemon antwortet nicht (Log: logs/launchd-cuadaemon.err)"
+    }
+    _ = shell("launchctl bootout \(domain)/\(cuaLabel) 2>/dev/null")
+    _ = shell("'\(cuaBin)' stop 2>&1")
+    for _ in 0..<30 {
+        if !computerUseRunning() { return "Computer Use aus" }
+        usleep(300_000)
+    }
+    return "Fehler: CUA-Daemon läuft noch"
+}
+
 /// Ein-/ausblenden. Das Panel liest runtime/panels.json im Sekundentakt.
 func setVoicePanelVisible(_ visible: Bool) -> String {
     guard voicePanelRunning() else {
@@ -335,7 +441,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Aktion im Hintergrund ausführen und danach ehrlich neu zeichnen.
-    private func perform(_ work: @escaping () -> String) {
+    /// `checkHealth: false` für Schalter, die nichts mit dem Listener zu tun haben.
+    private func perform(checkHealth: Bool = true, _ work: @escaping () -> String) {
         guard !busy else { return }
         busy = true
         drawBusy()
@@ -347,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let after = health()
                 if message.hasPrefix("Fehler") {
                     self.lastError = message
-                } else if !after.isOn {
+                } else if checkHealth && !after.isOn {
                     self.lastError = "nicht eingeschaltet (\(after.note ?? "unbekannt"))"
                 } else {
                     self.lastError = nil
@@ -367,8 +474,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuToggleVerlauf() {
         let target = !voicePanelVisible()
-        perform { setVoicePanelVisible(target) }
+        perform(checkHealth: false) { setVoicePanelVisible(target) }
     }
+
+    @objc private func menuSTT() { perform { setSTT(always: !sttAlways()) } }
+    @objc private func menuTTS() { perform(checkHealth: false) { setTTS(!ttsEnabled()) } }
+    @objc private func menuCUA() { perform(checkHealth: false) { setComputerUse(!computerUseRunning()) } }
 
     @objc private func openLog() {
         let daemon = "\(repoPath)/logs/daemon.out"
@@ -426,6 +537,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(restartItem)
 
         menu.addItem(.separator())
+        let sttItem = NSMenuItem(title: "Transkription dauerhaft", action: #selector(menuSTT), keyEquivalent: "")
+        sttItem.target = self
+        sttItem.state = sttAlways() ? .on : .off
+        sttItem.toolTip = "An: immer mitschreiben (PI_STT_ACTIVE=always). Aus: nur nach Weckwort. Startet den Listener neu."
+        menu.addItem(sttItem)
+
+        let ttsItem = NSMenuItem(title: "Sprechen (Antworten vorlesen)", action: #selector(menuTTS), keyEquivalent: "")
+        ttsItem.target = self
+        ttsItem.state = ttsEnabled() ? .on : .off
+        ttsItem.toolTip = "pi liest seine Antworten über macOS `say` vor. Wirkt sofort."
+        menu.addItem(ttsItem)
+
+        let cuaItem = NSMenuItem(title: "Computer Use (Maus/Tastatur)", action: #selector(menuCUA), keyEquivalent: "")
+        cuaItem.target = self
+        cuaItem.state = computerUseRunning() ? .on : .off
+        cuaItem.toolTip = "CUA-Daemon: pi darf klicken und tippen."
+        menu.addItem(cuaItem)
+
+        menu.addItem(.separator())
         let running = voicePanelRunning()
         let verlaufItem = NSMenuItem(title: running ? "Verlauf-Fenster" : "Verlauf-Fenster (aus)",
                                      action: #selector(menuToggleVerlauf), keyEquivalent: "v")
@@ -464,6 +594,9 @@ pi-listen Menüleisten-Schalter
   --off       ausschalten
   --toggle    umschalten
   --restart   neu starten (behebt "Wecker taub")
+  --tts on|off          Sprechen (Antworten vorlesen)
+  --stt wake|always     Transkription nur nach Weckwort / dauerhaft (Neustart)
+  --cua on|off          Computer Use (CUA-Daemon)
   --selftest  Zustand + Icon melden (Fehlersuche)
   --help      diese Hilfe
 
@@ -499,6 +632,21 @@ if args.contains("--toggle") {
 if args.contains("--restart") {
     print(restart())
     exit(health().isOn ? 0 : 1)
+}
+if let i = args.firstIndex(of: "--tts") {
+    let on = i + 1 < args.count && args[i + 1].lowercased() == "on"
+    print(setTTS(on))
+    exit(ttsEnabled() == on ? 0 : 1)
+}
+if let i = args.firstIndex(of: "--stt") {
+    let always = i + 1 < args.count && args[i + 1].lowercased() == "always"
+    print(setSTT(always: always))
+    exit(sttAlways() == always ? 0 : 1)
+}
+if let i = args.firstIndex(of: "--cua") {
+    let on = i + 1 < args.count && args[i + 1].lowercased() == "on"
+    print(setComputerUse(on))
+    exit(computerUseRunning() == on ? 0 : 1)
 }
 
 // Diagnose: Zustand + Icon-Auflösung melden (Fehlersuche "Symbol unsichtbar").

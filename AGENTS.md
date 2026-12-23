@@ -2,7 +2,9 @@
 
 **Projekt:** lokale Voice-Steuerung für macOS — Mikro → Wake-Word (openWakeWord, lokal) →
 Intent Gate → Deepgram-STT (Default) bzw. Soniox → `pi --mode rpc` (eigene Voice-Instanz) →
-cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes, kein TTS.
+cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes.
+**TTS ist optional:** der Schalter „Sprechen“ (Menüleisten-Schalter in `menubar/`, Zustand in
+`runtime/toggles.json`) lässt pi seine Antworten über macOS `say` vorlesen. Standard: aus.
 
 - **Vollständige Doku:** [`docs/DOKUMENTATION.md`](docs/DOKUMENTATION.md)
 - **Analyse & Roadmap:** [`docs/EMPFEHLUNGEN.md`](docs/EMPFEHLUNGEN.md)

@@ -13,7 +13,8 @@ keine Fremd-App (kein SwiftBar/xbar), gebaut mit `swiftc` wie die Panels in `wid
 
 - **Klick links** — umschalten (an ⇄ aus)
 - **Klick rechts** — Menü: Status, Weckwort-Alter, Ein-/Ausschalten, **Neu starten**,
-  **Verlauf-Fenster** (Häkchen = sichtbar), Log öffnen, Repo im Finder, Schalter beenden
+  **Transkription dauerhaft**, **Sprechen**, **Computer Use**, **Verlauf-Fenster**
+  (Häkchen = an/sichtbar), Log öffnen, Repo im Finder, Schalter beenden
 - **Symbol** — grünes `mic.fill` = an, graues `mic.slash` = aus, `hourglass` = schaltet gerade um
 
 ## Was der Schalter tut
@@ -26,6 +27,9 @@ Kopfprozess ist der LaunchAgent `de.activi.pilisten`; der Schalter fasst nur ihn
 | **aus** | `launchctl bootout gui/$UID/de.activi.pilisten` (stoppt **und** entlädt → kein Auto-Neustart), dann `./stop.sh` für Reste (ffmpeg, `wake_oww.py`, Panels) |
 | **Verlauf-Fenster** | schreibt `runtime/panels.json` (`{"voice":"shown"|"hidden"}`); das Verlauf-Panel liest sie im Sekundentakt und blendet sich aus/ein, ohne sich zu beenden |
 | **Neu starten** | `aus` + `an` — behebt den Fall „Wecker lebt, hört aber nichts“ |
+| **Transkription dauerhaft** | `PI_STT_ACTIVE` in `.env` (`always` ↔ `wake`), danach Listener-Neustart. Dateirechte bleiben `600` |
+| **Sprechen** | schreibt `runtime/toggles.json` (`{"tts":true}`); der Listener liest es bei jeder Antwort und liest sie über macOS `say` vor. Wirkt sofort, kein Neustart |
+| **Computer Use** | CUA-Daemon an/aus: `launchctl bootstrap/kickstart` bzw. `bootout` + `cua-driver stop` auf `de.activi.cuadaemon` |
 
 Zustand wird aus `listen.pid` gelesen (`kill -0`) — die PID schreibt `scripts/launchd-pilisten.sh`
 bzw. `start.sh`. Der Schalter pollt sie alle 1,5 s und färbt das Symbol entsprechend.
@@ -33,10 +37,12 @@ bzw. `start.sh`. Der Schalter pollt sie alle 1,5 s und färbt das Symbol entspre
 ## CLI (gleiche Codepfade wie die GUI)
 
 ```bash
-"$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch" --status   # "an"/"aus", Exit 0/1
-"$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch" --on
-"$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch" --off
-"$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch" --toggle
+SW="$HOME/Applications/pi-listen Switch.app/Contents/MacOS/pi-listen-switch"
+"$SW" --status                          # "an"/"aus", Exit 0 nur wenn wirklich an
+"$SW" --on | --off | --toggle | --restart
+"$SW" --tts on|off                       # Sprechen (sofort)
+"$SW" --stt wake|always                  # Transkription (Neustart)
+"$SW" --cua on|off                       # Computer Use
 ```
 
 ENV `PI_LISTEN_REPO` überschreibt den Repo-Pfad (Default `~/pi-listen`) — nötig, wenn die App

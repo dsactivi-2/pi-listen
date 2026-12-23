@@ -8,7 +8,8 @@ Start:  ./start.sh      Stop: ./stop.sh      Log: logs/listen.log
 Ablauf (Default): Mikro (ffmpeg, 16 kHz mono) → openWakeWord lokal (`alexa`) → Intent Gate →
 Deepgram Live-STT (`nova-3-general`, erst nach Wake) → finaler Satz → `pi --mode rpc`
 (cwd /Users/Shared/pi-voice, Allowlist desktop_observe/desktop_act/desktop_driver/bash/read) →
-pi handelt mit cua-driver (Maus/Bildschirm) oder bash (API). Kein Hermes, kein TTS.
+pi handelt mit cua-driver (Maus/Bildschirm) oder bash (API). Kein Hermes. Antworten
+erscheinen in Panels; optional liest pi sie vor (Schalter „Sprechen“, Standard aus).
 Soniox (`stt-rt-v6`) ist als alternative Engine umschaltbar.
 
 ## Widget (Live-Panel)
