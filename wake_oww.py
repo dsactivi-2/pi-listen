@@ -21,6 +21,23 @@ sys.path.insert(0, str(HERE))
 import pi_listen as pl  # noqa: E402  (mic_chunks, log, load_dotenv)
 
 
+def resolve_wake_file(
+    audio_file: str | None,
+    wake_file: str | None,
+    here: Path | None = None,
+) -> Path | None:
+    """Ziel für den Wake-Zeitstempel.
+
+    ``--audio-file`` ohne ``--wake-file`` schreibt nichts: Tests dürfen den
+    laufenden Listener nicht über ``runtime/wake.ts`` wecken.
+    """
+    if wake_file:
+        return Path(wake_file)
+    if audio_file:
+        return None
+    return (here or HERE) / "runtime" / "wake.ts"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="hey_jarvis", help="openWakeWord-Modell (alexa|hey_mycroft|hey_jarvis|hey_rhasspy)")
@@ -37,12 +54,7 @@ def main() -> None:
 
     model = Model(wakeword_models=[args.model], inference_framework="onnx")
 
-    if args.wake_file:
-        wake_file = Path(args.wake_file)
-    elif args.audio_file:
-        wake_file = None   # Testmodus: nie den laufenden Listener wecken
-    else:
-        wake_file = pl.HERE / "runtime" / "wake.ts"
+    wake_file = resolve_wake_file(args.audio_file, args.wake_file)
     if wake_file is not None:
         wake_file.parent.mkdir(parents=True, exist_ok=True)
     last = 0.0
