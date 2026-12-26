@@ -1,1 +1,1 @@
-cua-driver==0.73.7
+cua-driver==0.79.3
