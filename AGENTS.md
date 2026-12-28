@@ -23,16 +23,15 @@ cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes.
 tail -f logs/listen.log    # Live: STT [end]: … / Gate … / pi: tool … / pi sagt: …
 tail -f logs/errors.log    # nur Fehler (auch runtime/alert.json → rotes Banner)
 
-python3 -m unittest discover -s tests -v     # 36 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog, Widget-Stop, Wake-Datei)
+python3 -m unittest discover -s tests -v     # 65 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog, Widget-Stop, Wake-Datei)
 ./tests/smoke.sh            # lokal: Syntax + Tests + Wake-Simulation (TTS-Audio)
 python3 -m py_compile pi_listen.py wake_oww.py
-for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
+for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/stop-recording.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
 ./widget/build.sh          # 3 Swift-Panels (pi-voice-panel, pi-answer-panel, pi-alert-panel)
 pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
 python3 scripts/cua-check.py   # CUA-Driver-Fähigkeiten prüfen (nur Lesetests, Markdown-Report)
-cua-driver recording status   # Video-Aufnahme aktiv? (~/cua-trajectories)
-cua-driver history status     # Computer History (Metadaten, verschlüsselt)
+cua-driver recording status   # Video-Aufnahme aktiv? (nur während pi den Desktop steuert; ~/cua-trajectories/pi-…)
 ./scripts/versions.sh          # installierte Versionen anzeigen (docs/VERSIONEN.md)
 ./scripts/update.sh            # Repo + Komponenten aktualisieren, neu starten
 ./scripts/backup-s3.sh         # Logs/Aufnahmen/Sessions in S3 sichern (S3_BUCKET in .env nötig)
@@ -96,5 +95,5 @@ cua-driver history status     # Computer History (Metadaten, verschlüsselt)
 - Änderungen nur auf Branch + PR; Doku (README/docs) mitpflegen; CI muss grün sein.
 - Keine Secrets/Logs/`.venv*`/`models`/Binaries committen (`.gitignore`).
 - Neue ENV-Variable → in `.env.example` + Doku-Tabelle + im Code dokumentieren.
-- getestet: `python3 -m unittest discover -s tests -v` (36 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
+- getestet: `python3 -m unittest discover -s tests -v` (65 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
   + Logs prüfen; siehe `docs/DOKUMENTATION.md` §11.

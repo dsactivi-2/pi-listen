@@ -450,7 +450,7 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 
 ## 15. Computer History & S3-Backup
 
-- **Computer History** ist im Daemon aktiviert (`scripts/launchd-cuadaemon.sh`: `serve --grant existing-profile --experimental-history`); Status: `cua-driver history status` (`enabled: true`, `health: ready`). Es speichert nur verschlüsselte Metadaten (Zeit, IDs, Tool, App, Ergebnis) — keine Screenshots, Texte, Argumente, Pfade, URLs. 7 Tage / 100 MiB, Key in der macOS-Keychain. Steuerung: `cua-driver history pause|resume|status|list|disable|delete --yes`.
+- **Computer History:** nicht mehr verfügbar — `cua-driver` kennt `--experimental-history` und `history` nicht mehr (geprüft mit 0.86.0).
 - **S3-Backup** (`scripts/backup-s3.sh`, LaunchAgent `de.activi.s3backup` täglich 03:30): synchronisiert `logs/` nach `s3://$S3_BUCKET/$S3_PREFIX/$HOST/logs/`, `~/cua-trajectories/` (Videos/Trajektorien) und optional `~/.pi/agent/sessions/` (`S3_INCLUDE_SESSIONS=0` deaktiviert); weitere Pfade per `S3_EXTRA_PATHS` (Doppelpunkt-getrennt). Konfiguration in `.env`: `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT_URL` (Contabo: `https://eu2.contabostorage.com`), `AWS_PROFILE` oder `S3_ACCESS_KEY`/`S3_SECRET_KEY`/`S3_REGION`. Ohne `S3_BUCKET` ist der Lauf ein No-op. Bucket privat halten, Verschlüsselung/Versionierung aktivieren; `.env`/Secrets werden nie hochgeladen.
 
 
@@ -472,8 +472,8 @@ CUA-Berechtigungen (`cua-driver permissions grant`), GitHub-Login, persönliche 
 
 ## 17. Aufnahme (Video) & Computer History
 
-- **Computer History:** aktiv (`--experimental-history` im Daemon; Status `cua-driver history status`: `enabled: true`, `health: ready`). Speichert nur verschlüsselte Metadaten (7 Tage/100 MiB, Key in Keychain).
-- **Trajektorien-Aufnahme mit Video:** Der LaunchAgent `de.activi.cuadaemon` startet nach dem Daemon automatisch `cua-driver recording start ~/cua-trajectories --video` (Status: `cua-driver recording status` → `Recording: enabled`). Damit werden CUA-Aktionen mit Screenshots + Bildschirmvideo (`recording.mp4`) in `~/cua-trajectories/turn-…` aufgezeichnet. `./scripts/backup-s3.sh` lädt `~/cua-trajectories/` mit in den S3-Bucket (`s3://cua/pi-listen/<host>/cua-trajectories/`).
+- **Computer History:** nicht mehr verfügbar — `cua-driver` kennt `--experimental-history` und `history` nicht mehr (geprüft mit 0.86.0).
+- **Trajektorien-Aufnahme mit Video:** standardmäßig aus. `TrajectoryRecorder` in `pi_listen.py` startet sie beim ersten `desktop_*`-Tool eines Sprachauftrags und stoppt sie, sobald pi fertig ist (`agent_settled`), pi endet oder der Listener stoppt (`stop.sh`). Reine `bash`-/`read`-Aufträge werden nicht aufgenommen. Jede Aufnahme liegt in einem eigenen Ordner `~/cua-trajectories/pi-<JJJJMMTT-HHMMSS>/` (Screenshots je Turn + `recording.mp4`); von Hand gestartete Aufnahmen in anderen Ordnern bleiben unberührt. Der LaunchAgent `de.activi.cuadaemon` startet nur den Daemon. `./scripts/backup-s3.sh` lädt `~/cua-trajectories/` mit in den S3-Bucket.
 - **Render:** `cua-driver recording render ~/cua-trajectories/<name> <out>.mp4`; Stoppen: `cua-driver recording stop`.
 - Hinweis: Video/Screenshots können private Inhalte enthalten; `~/cua-trajectories` nicht ins Git; S3-Bucket privat halten; Speicherplatz beobachten (Aufnahmen wachsen).
 
