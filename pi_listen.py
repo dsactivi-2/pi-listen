@@ -253,6 +253,7 @@ class TrajectoryRecorder:
         app = Path("/Applications/CuaDriver.app/Contents/MacOS/cua-driver")
         self.bin = str(app) if app.exists() else (shutil.which("cua-driver") or "cua-driver")
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        self._closed = False
 
     def _cua(self, *args: str) -> tuple[bool, str]:
         try:
@@ -265,12 +266,16 @@ class TrajectoryRecorder:
         """(Aufnahme laeuft, Aufnahme gehoert pi-listen)"""
         ok, out = self._cua("status")
         running = ok and "Recording: enabled" in out
-        return running, running and f"/{self.BASE.name}/{self.PREFIX}" in out
+        return running, running and f"output_dir: {self.BASE / self.PREFIX}" in out
 
     def _start(self) -> None:
-        if self._state()[0]:
+        if self._closed or self._state()[0]:
             return
-        target = self.BASE / f"{self.PREFIX}{time.strftime('%Y%m%d-%H%M%S')}"
+        stamp = f"{self.PREFIX}{time.strftime('%Y%m%d-%H%M%S')}"
+        target, n = self.BASE / stamp, 1
+        while target.exists():   # zwei Auftraege in derselben Sekunde
+            n += 1
+            target = self.BASE / f"{stamp}-{n}"
         ok, out = self._cua("start", str(target), "--video")
         log(f"Aufnahme an: {target}" if ok else f"Aufnahme-Start fehlgeschlagen: {out[:200]}")
 
@@ -287,10 +292,13 @@ class TrajectoryRecorder:
         elif t == "agent_settled":
             self._pool.submit(self._stop)
 
-    def stop(self, wait: bool = False) -> None:
-        fut = self._pool.submit(self._stop)
-        if wait:
-            concurrent.futures.wait([fut], timeout=60)
+    def stop(self) -> None:
+        self._pool.submit(self._stop)
+
+    def close(self) -> None:
+        """Listener endet: keine neue Aufnahme mehr zulassen, laufende beenden und abwarten."""
+        self._closed = True
+        concurrent.futures.wait([self._pool.submit(self._stop)], timeout=60)
 
 
 # --------------------------------------------------------------------------
@@ -1208,7 +1216,7 @@ def main() -> None:
         stop_timer.set()
         flush("ende")
         if pi:
-            pi.recorder.stop(wait=True)
+            pi.recorder.close()
 
 
 if __name__ == "__main__":

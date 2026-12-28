@@ -26,7 +26,7 @@ tail -f logs/errors.log    # nur Fehler (auch runtime/alert.json → rotes Banne
 python3 -m unittest discover -s tests -v     # 26 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog)
 ./tests/smoke.sh            # lokal: Syntax + Tests + Wake-Simulation (TTS-Audio)
 python3 -m py_compile pi_listen.py wake_oww.py
-for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
+for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/stop-recording.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
 ./widget/build.sh          # 3 Swift-Panels (pi-voice-panel, pi-answer-panel, pi-alert-panel)
 pip-audit --disable-pip --no-deps -r requirements.txt
 pip-audit --disable-pip --no-deps -r requirements-oww.txt
