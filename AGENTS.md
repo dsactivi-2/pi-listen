@@ -23,7 +23,7 @@ cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes.
 tail -f logs/listen.log    # Live: STT [end]: … / Gate … / pi: tool … / pi sagt: …
 tail -f logs/errors.log    # nur Fehler (auch runtime/alert.json → rotes Banner)
 
-python3 -m unittest discover -s tests -v     # 26 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog)
+python3 -m unittest discover -s tests -v     # 36 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog, Widget-Stop, Wake-Datei)
 ./tests/smoke.sh            # lokal: Syntax + Tests + Wake-Simulation (TTS-Audio)
 python3 -m py_compile pi_listen.py wake_oww.py
 for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
@@ -85,7 +85,8 @@ cua-driver history status     # Computer History (Metadaten, verschlüsselt)
 | `.env.example` | Vorlage aller ENV-Variablen (Doku-Tabelle in `docs/DOKUMENTATION.md` §5) |
 | `requirements*.txt` | pip-freeze-Listen (.venv / .venv-oww) für pip-audit |
 | `tests/test_wakegate.py` | Unit-Tests Intent Gate |
-| `tests/test_core.py` | Unit-Tests .env-Loader, Deepgram-Parameter-Builder, MicWatchdog |
+| `tests/test_core.py` | Unit-Tests .env-Loader, Deepgram-Parameter-Builder, MicWatchdog, Widget-Stop, file_chunks |
+| `tests/test_wake_oww.py` | Unit-Tests Wake-Datei-Auswahl (`--audio-file` schreibt kein `runtime/wake.ts`) |
 | `tests/smoke.sh` | lokaler Smoke-Test (Syntax, Tests, Wake-Simulation per TTS) |
 | `.github/workflows/ci.yml` | CI-Job `tests`: py_compile, bash -n, unittest, Swift-Build, pip-audit |
 | `docs/` | Doku, Empfehlungen, Handoff |
@@ -95,5 +96,5 @@ cua-driver history status     # Computer History (Metadaten, verschlüsselt)
 - Änderungen nur auf Branch + PR; Doku (README/docs) mitpflegen; CI muss grün sein.
 - Keine Secrets/Logs/`.venv*`/`models`/Binaries committen (`.gitignore`).
 - Neue ENV-Variable → in `.env.example` + Doku-Tabelle + im Code dokumentieren.
-- getestet: `python3 -m unittest discover -s tests -v` (26 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
+- getestet: `python3 -m unittest discover -s tests -v` (36 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
   + Logs prüfen; siehe `docs/DOKUMENTATION.md` §11.
