@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
 import json
 import os
 import re
@@ -234,6 +235,65 @@ def spawn_wake_oww(args) -> None:
 
 
 # --------------------------------------------------------------------------
+# Aufnahme (Video + Trajektorie) — nur waehrend pi den Desktop steuert
+# --------------------------------------------------------------------------
+class TrajectoryRecorder:
+    """Schaltet die CUA-Aufnahme beim ersten desktop_*-Tool ein und am Auftragsende aus.
+
+    Standard ist aus. Jede Aufnahme bekommt einen eigenen Ordner pi-<Zeit>, weil
+    cua-driver sonst recording.mp4 ueberschreibt. Fremde Aufnahmen (anderer Ordner)
+    bleiben unangetastet. Ein einzelner Worker haelt Start/Stopp in Reihenfolge und
+    blockiert die pi-Leseschleife nicht.
+    """
+
+    BASE = Path.home() / "cua-trajectories"
+    PREFIX = "pi-"
+
+    def __init__(self) -> None:
+        app = Path("/Applications/CuaDriver.app/Contents/MacOS/cua-driver")
+        self.bin = str(app) if app.exists() else (shutil.which("cua-driver") or "cua-driver")
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+
+    def _cua(self, *args: str) -> tuple[bool, str]:
+        try:
+            r = subprocess.run([self.bin, "recording", *args], capture_output=True, text=True, timeout=30)
+            return r.returncode == 0, (r.stdout + r.stderr).strip()
+        except Exception as e:
+            return False, repr(e)
+
+    def _state(self) -> tuple[bool, bool]:
+        """(Aufnahme laeuft, Aufnahme gehoert pi-listen)"""
+        ok, out = self._cua("status")
+        running = ok and "Recording: enabled" in out
+        return running, running and f"/{self.BASE.name}/{self.PREFIX}" in out
+
+    def _start(self) -> None:
+        if self._state()[0]:
+            return
+        target = self.BASE / f"{self.PREFIX}{time.strftime('%Y%m%d-%H%M%S')}"
+        ok, out = self._cua("start", str(target), "--video")
+        log(f"Aufnahme an: {target}" if ok else f"Aufnahme-Start fehlgeschlagen: {out[:200]}")
+
+    def _stop(self) -> None:
+        if not self._state()[1]:
+            return
+        ok, out = self._cua("stop")
+        log("Aufnahme aus" if ok else f"Aufnahme-Stopp fehlgeschlagen: {out[:200]}")
+
+    def on_event(self, ev: dict) -> None:
+        t = ev.get("type")
+        if t == "tool_execution_start" and str(ev.get("toolName") or "").startswith("desktop_"):
+            self._pool.submit(self._start)
+        elif t == "agent_settled":
+            self._pool.submit(self._stop)
+
+    def stop(self, wait: bool = False) -> None:
+        fut = self._pool.submit(self._stop)
+        if wait:
+            concurrent.futures.wait([fut], timeout=60)
+
+
+# --------------------------------------------------------------------------
 # pi RPC
 # --------------------------------------------------------------------------
 class PiRPC:
@@ -247,6 +307,7 @@ class PiRPC:
         self._reader = None
         self.session_file: str | None = None
         self._evf = open(EVENTS_FILE, "a", encoding="utf-8")
+        self.recorder = TrajectoryRecorder()
 
     def _pi_bin(self) -> str:
         return shutil.which("pi") or str(Path.home() / ".npm-global/bin/pi")
@@ -314,6 +375,7 @@ class PiRPC:
                 self._evf.flush()
             except Exception:
                 pass
+            self.recorder.on_event(ev)
             t = ev.get("type")
             if t == "response":
                 rid = ev.get("id")
@@ -346,6 +408,7 @@ class PiRPC:
                         log(f"pi sagt: {txt[:300]}")
                         notify("pi sagt", txt)
                         speak(txt)
+        self.recorder.stop()   # pi beendet/abgestuerzt: Aufnahme nicht weiterlaufen lassen
 
     def prompt(self, text: str) -> bool:
         if self.proc is None or self.proc.poll() is not None:
@@ -1051,6 +1114,7 @@ def main() -> None:
 
     pi = None if args.no_pi else PiRPC()
     if pi:
+        pi.recorder.stop()   # Rest einer hart beendeten Sitzung
         pi.start()
         if not args.audio_file:
             if widget_enabled():
@@ -1143,6 +1207,8 @@ def main() -> None:
     finally:
         stop_timer.set()
         flush("ende")
+        if pi:
+            pi.recorder.stop(wait=True)
 
 
 if __name__ == "__main__":
