@@ -248,6 +248,7 @@ class TrajectoryRecorder:
 
     BASE = Path.home() / "cua-trajectories"
     PREFIX = "pi-"
+    RETRY_S = 1.0
 
     def __init__(self) -> None:
         app = Path("/Applications/CuaDriver.app/Contents/MacOS/cua-driver")
@@ -257,14 +258,30 @@ class TrajectoryRecorder:
 
     def _cua(self, *args: str) -> tuple[bool, str]:
         try:
-            r = subprocess.run([self.bin, "recording", *args], capture_output=True, text=True, timeout=30)
+            # Eigene Sitzung: "launchctl bootout" beendet sonst einen laufenden Start mit,
+            # der Daemon nimmt aber trotzdem auf (stop-recording.sh wartet auf den Start).
+            r = subprocess.run([self.bin, "recording", *args], capture_output=True, text=True, timeout=30,
+                               start_new_session=True)
             return r.returncode == 0, (r.stdout + r.stderr).strip()
         except Exception as e:
             return False, repr(e)
 
+    def _retry(self, cmd: str) -> tuple[bool, str]:
+        """status/stop bis zu dreimal versuchen; ohne Daemon gibt es nichts zu wiederholen."""
+        for i in range(3):
+            if i:
+                time.sleep(self.RETRY_S)
+            ok, out = self._cua(cmd)
+            if ok or "daemon is not running" in out:
+                break
+        return ok, out
+
     def _state(self) -> tuple[bool, bool]:
         """(Aufnahme laeuft, Aufnahme gehoert pi-listen)"""
-        ok, out = self._cua("status")
+        ok, out = self._retry("status")
+        if not ok and "daemon is not running" not in out:
+            log(f"Aufnahme-Status unbekannt: {out[:200]}")
+            return True, False   # nichts starten, nichts Fremdes stoppen
         running = ok and "Recording: enabled" in out
         own = rf"output_dir: {re.escape(str(self.BASE / self.PREFIX))}\d{{8}}-\d{{6}}(-\d+)?$"
         return running, running and bool(re.search(own, out, re.MULTILINE))
@@ -283,7 +300,7 @@ class TrajectoryRecorder:
     def _stop(self) -> None:
         if not self._state()[1]:
             return
-        ok, out = self._cua("stop")
+        ok, out = self._retry("stop")
         log("Aufnahme aus" if ok else f"Aufnahme-Stopp fehlgeschlagen: {out[:200]}")
 
     def on_event(self, ev: dict) -> None:

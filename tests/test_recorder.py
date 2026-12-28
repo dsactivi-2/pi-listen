@@ -24,6 +24,8 @@ class RecorderTest(unittest.TestCase):
         self.ordner = None      # Ordner der laufenden Aufnahme, None = aus
         self.calls = []
         self.start_ok = True
+        self.status_fehler = 0  # so viele Statusabfragen schlagen fehl
+        self.rec.RETRY_S = 0
         self.rec._cua = self._fake
         p = mock.patch("pi_listen.log")
         p.start()
@@ -32,6 +34,9 @@ class RecorderTest(unittest.TestCase):
 
     def _fake(self, *args):
         if args[0] == "status":
+            if self.status_fehler:
+                self.status_fehler -= 1
+                return False, "timeout"
             return True, f"Recording: enabled\n  output_dir: {self.ordner}" if self.ordner else "Recording: disabled"
         self.calls.append(args)
         if args[0] == "start":
@@ -81,6 +86,21 @@ class RecorderTest(unittest.TestCase):
         self.ordner = f"{self.rec.BASE}/pi-notes"
         self.assertEqual(self._events(TOOL, ENDE), [])
 
+    def test_statusfehler_verhindert_stopp_nicht(self) -> None:
+        self._events(TOOL)
+        self.status_fehler = 2
+        self.assertEqual(self._events(ENDE), ["start", "stop"])
+
+    def test_unbekannter_status_startet_nichts(self) -> None:
+        self.status_fehler = 3
+        self.assertEqual(self._events(TOOL), [])
+
+    def test_cua_laeuft_in_eigener_sitzung(self) -> None:
+        with mock.patch("pi_listen.subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            pi_listen.TrajectoryRecorder()._cua("status")
+        self.assertTrue(run.call_args.kwargs["start_new_session"])
+
     def test_gleiche_sekunde_ergibt_zwei_ordner(self) -> None:
         with mock.patch("pi_listen.time.strftime", return_value="20260101-000000"):
             self._events(TOOL, ENDE)
@@ -98,7 +118,8 @@ class RecorderTest(unittest.TestCase):
 class StopRecordingScriptTest(unittest.TestCase):
     """scripts/stop-recording.sh mit einem nachgebauten cua-driver."""
 
-    def _run(self, unterordner: str, per_path: bool = False, start_laeuft: bool = False) -> bool:
+    def _run(self, unterordner: str, per_path: bool = False, start_laeuft: bool = False,
+             statusfehler: bool = False) -> bool:
         script = pathlib.Path(pi_listen.__file__).parent / "scripts" / "stop-recording.sh"
         with tempfile.TemporaryDirectory() as d:
             home = pathlib.Path(d)
@@ -109,11 +130,13 @@ class StopRecordingScriptTest(unittest.TestCase):
                 f'S="{d}/status"\n'
                 'case "$2" in\n'
                 '  start) sleep 1; echo "Recording: enabled" > "$S"; echo "  output_dir: $3" >> "$S";;\n'
-                '  status) cat "$S" 2>/dev/null;;\n'
+                f'  status) if [ -e "{d}/fehler" ]; then rm "{d}/fehler"; echo timeout; exit 1; fi; cat "$S";;\n'
                 f'  stop) touch "{d}/gestoppt";;\n'
                 "esac\n", encoding="utf-8")
             cua.chmod(0o755)
             ziel = f"{d}/{unterordner}"
+            if statusfehler:
+                (home / "fehler").touch()
             proc = None
             if start_laeuft:
                 proc = subprocess.Popen([str(cua), "recording", "start", ziel])
@@ -140,6 +163,9 @@ class StopRecordingScriptTest(unittest.TestCase):
 
     def test_cua_driver_ueber_path(self) -> None:
         self.assertTrue(self._run("cua-trajectories/pi-20260101-000000", per_path=True))
+
+    def test_statusfehler_wird_wiederholt(self) -> None:
+        self.assertTrue(self._run("cua-trajectories/pi-20260101-000000", statusfehler=True))
 
     def test_laufender_start_wird_abgewartet(self) -> None:
         self.assertTrue(self._run("cua-trajectories/pi-20260101-000000", start_laeuft=True))
