@@ -313,6 +313,24 @@ class TrajectoryRecorder:
     def stop(self) -> None:
         self._pool.submit(self._stop)
 
+    def cleanup(self) -> None:
+        """Rest einer hart beendeten Sitzung stoppen, z. B. nach "launchctl kickstart -k".
+
+        Das Skript wartet auch auf einen noch laufenden Start der alten Sitzung. Im selben
+        Worker, damit es vor der ersten neuen Aufnahme fertig ist.
+        """
+        self._pool.submit(self._cleanup)
+
+    def _cleanup(self) -> None:
+        try:
+            r = subprocess.run([str(HERE / "scripts" / "stop-recording.sh"), self.bin],
+                               capture_output=True, text=True, timeout=240)
+            out = (r.stdout + r.stderr).strip()
+            if out:
+                log(f"Alte Aufnahme: {out[:200]}")
+        except Exception as e:
+            log(f"Alte Aufnahme nicht prüfbar: {e!r}")
+
     def close(self) -> None:
         """Listener endet: keine neue Aufnahme mehr zulassen, laufende beenden und abwarten."""
         self._closed = True
@@ -1140,7 +1158,7 @@ def main() -> None:
 
     pi = None if args.no_pi else PiRPC()
     if pi:
-        pi.recorder.stop()   # Rest einer hart beendeten Sitzung
+        pi.recorder.cleanup()
         pi.start()
         if not args.audio_file:
             if widget_enabled():

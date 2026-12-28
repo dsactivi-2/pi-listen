@@ -101,6 +101,14 @@ class RecorderTest(unittest.TestCase):
             pi_listen.TrajectoryRecorder()._cua("status")
         self.assertTrue(run.call_args.kwargs["start_new_session"])
 
+    def test_cleanup_laeuft_vor_der_ersten_aufnahme(self) -> None:
+        def run(cmd, **_):
+            self.calls.append((pathlib.Path(cmd[0]).name,))
+            return mock.Mock(stdout="", stderr="")
+        with mock.patch("pi_listen.subprocess.run", side_effect=run):
+            self.rec.cleanup()
+            self.assertEqual(self._events(TOOL), ["stop-recording.sh", "start"])
+
     def test_gleiche_sekunde_ergibt_zwei_ordner(self) -> None:
         with mock.patch("pi_listen.time.strftime", return_value="20260101-000000"):
             self._events(TOOL, ENDE)

@@ -23,7 +23,7 @@ cua-driver (Maus/Tastatur/Bildschirm) oder `bash` (API). Kein Hermes.
 tail -f logs/listen.log    # Live: STT [end]: … / Gate … / pi: tool … / pi sagt: …
 tail -f logs/errors.log    # nur Fehler (auch runtime/alert.json → rotes Banner)
 
-python3 -m unittest discover -s tests -v     # 64 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog, Widget-Stop, Wake-Datei)
+python3 -m unittest discover -s tests -v     # 65 Unit-Tests (WakeGate, .env, Deepgram-Params, MicWatchdog, Widget-Stop, Wake-Datei)
 ./tests/smoke.sh            # lokal: Syntax + Tests + Wake-Simulation (TTS-Audio)
 python3 -m py_compile pi_listen.py wake_oww.py
 for f in start.sh stop.sh setup-jev.sh pi-profile.sh install-agent-alias.sh agent-profile-init.sh install.sh widget/build.sh widget/run.sh tests/smoke.sh scripts/cua-daemon.sh scripts/rotate-log.sh scripts/launchd-pilisten.sh scripts/launchd-cuadaemon.sh scripts/stop-recording.sh scripts/install-autostart.sh scripts/update.sh scripts/versions.sh scripts/backup-s3.sh; do bash -n "$f"; done
@@ -95,5 +95,5 @@ cua-driver recording status   # Video-Aufnahme aktiv? (nur während pi den Deskt
 - Änderungen nur auf Branch + PR; Doku (README/docs) mitpflegen; CI muss grün sein.
 - Keine Secrets/Logs/`.venv*`/`models`/Binaries committen (`.gitignore`).
 - Neue ENV-Variable → in `.env.example` + Doku-Tabelle + im Code dokumentieren.
-- getestet: `python3 -m unittest discover -s tests -v` (64 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
+- getestet: `python3 -m unittest discover -s tests -v` (65 Tests); `./tests/smoke.sh`; Live-Smoke: `./stop.sh && ./start.sh`
   + Logs prüfen; siehe `docs/DOKUMENTATION.md` §11.
