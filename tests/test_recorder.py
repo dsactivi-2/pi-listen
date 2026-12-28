@@ -1,8 +1,11 @@
 """Tests fuer die Aufnahme-Steuerung: nur bei Desktop-Tools an, am Auftragsende aus."""
 import os
 import pathlib
+import signal
 import subprocess
+import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -71,7 +74,11 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual([c[0] for c in self.calls], ["stop"])
 
     def test_gleicher_ordnername_ausserhalb_bleibt(self) -> None:
-        self.ordner = "/tmp/cua-trajectories/pi-manuell"
+        self.ordner = "/tmp/cua-trajectories/pi-20260101-000000"
+        self.assertEqual(self._events(TOOL, ENDE), [])
+
+    def test_eigener_name_mit_pi_praefix_bleibt(self) -> None:
+        self.ordner = f"{self.rec.BASE}/pi-notes"
         self.assertEqual(self._events(TOOL, ENDE), [])
 
     def test_gleiche_sekunde_ergibt_zwei_ordner(self) -> None:
@@ -124,17 +131,82 @@ class StopRecordingScriptTest(unittest.TestCase):
             return (home / "gestoppt").exists()
 
     def test_eigene_aufnahme_wird_beendet(self) -> None:
-        self.assertTrue(self._run("cua-trajectories/pi-1"))
+        self.assertTrue(self._run("cua-trajectories/pi-20260101-000000"))
 
     def test_fremde_aufnahme_bleibt(self) -> None:
         self.assertFalse(self._run("cua-trajectories/demo1"))
-        self.assertFalse(self._run("anderswo/cua-trajectories/pi-1"))
+        self.assertFalse(self._run("cua-trajectories/pi-notes"))
+        self.assertFalse(self._run("anderswo/cua-trajectories/pi-20260101-000000"))
 
     def test_cua_driver_ueber_path(self) -> None:
-        self.assertTrue(self._run("cua-trajectories/pi-1", per_path=True))
+        self.assertTrue(self._run("cua-trajectories/pi-20260101-000000", per_path=True))
 
     def test_laufender_start_wird_abgewartet(self) -> None:
-        self.assertTrue(self._run("cua-trajectories/pi-1", start_laeuft=True))
+        self.assertTrue(self._run("cua-trajectories/pi-20260101-000000", start_laeuft=True))
+
+
+class StopScriptTest(unittest.TestCase):
+    """stop.sh in einer Kopie; pkill ist stillgelegt, damit echte Prozesse unberuehrt bleiben."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = pathlib.Path(tmp.name)
+        repo = pathlib.Path(pi_listen.__file__).parent
+        (self.dir / "scripts").mkdir()
+        (self.dir / "bin").mkdir()
+        (self.dir / "stop.sh").write_text((repo / "stop.sh").read_text(encoding="utf-8"), encoding="utf-8")
+        self._script("bin/pkill", "exit 0")
+        cua = self.dir / "bin" / "cua-driver"
+        cua.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(60)\n", encoding="utf-8")
+        cua.chmod(0o755)
+        self._script("scripts/stop-recording.sh", 'touch "$(dirname "$0")/../aufgerufen"')
+
+    def _script(self, name: str, body: str) -> None:
+        p = self.dir / name
+        p.write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+        p.chmod(0o755)
+
+    def _start(self, name: str, code: str) -> subprocess.Popen:
+        p = self.dir / name
+        p.write_text(code, encoding="utf-8")
+        proc = subprocess.Popen([sys.executable, str(p)], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.wait)
+        threading.Thread(target=proc.wait, daemon=True).start()   # sonst wartet stop.sh auf einen Zombie
+        self.addCleanup(proc.kill)
+        self.zeile = proc.stdout.readline().strip()
+        (self.dir / "listen.pid").write_text(str(proc.pid), encoding="utf-8")
+        return proc
+
+    def _stop(self) -> None:
+        env = {**os.environ, "PATH": f"{self.dir}/bin:{os.environ['PATH']}"}
+        subprocess.run(["bash", str(self.dir / "stop.sh")], env=env, check=True, timeout=60, capture_output=True)
+        self.assertTrue((self.dir / "aufgerufen").exists())
+        self.assertFalse((self.dir / "listen.pid").exists())
+
+    def test_laufender_aufnahmestart_wird_nicht_abgebrochen(self) -> None:
+        proc = self._start("pi_listen.py", (
+            "import subprocess, time\n"
+            f"p = subprocess.Popen([{str(self.dir / 'bin' / 'cua-driver')!r}, 'recording', 'start', 'x'])\n"
+            "time.sleep(0.5)\nprint(p.pid, flush=True)\ntime.sleep(60)\n"))
+        kind = int(self.zeile)
+        self.addCleanup(os.kill, kind, signal.SIGKILL)
+        self._stop()
+        self.assertIsNotNone(proc.wait(5))
+        os.kill(kind, 0)   # wirft, wenn der Start abgebrochen wurde
+
+    def test_haengender_listener_wird_hart_beendet(self) -> None:
+        proc = self._start("pi_listen.py", (
+            "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "print('ok', flush=True)\ntime.sleep(60)\n"))
+        self._stop()
+        self.assertEqual(proc.wait(5), -signal.SIGKILL)
+
+    def test_veraltete_pid_trifft_keinen_fremden_prozess(self) -> None:
+        proc = self._start("fremd.py", "import time\nprint('ok', flush=True)\ntime.sleep(60)\n")
+        self._stop()
+        self.assertIsNone(proc.poll())
 
 
 if __name__ == "__main__":

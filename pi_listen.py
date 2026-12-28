@@ -266,7 +266,8 @@ class TrajectoryRecorder:
         """(Aufnahme laeuft, Aufnahme gehoert pi-listen)"""
         ok, out = self._cua("status")
         running = ok and "Recording: enabled" in out
-        return running, running and f"output_dir: {self.BASE / self.PREFIX}" in out
+        own = rf"output_dir: {re.escape(str(self.BASE / self.PREFIX))}\d{{8}}-\d{{6}}(-\d+)?$"
+        return running, running and bool(re.search(own, out, re.MULTILINE))
 
     def _start(self) -> None:
         if self._closed or self._state()[0]:
@@ -298,7 +299,7 @@ class TrajectoryRecorder:
     def close(self) -> None:
         """Listener endet: keine neue Aufnahme mehr zulassen, laufende beenden und abwarten."""
         self._closed = True
-        concurrent.futures.wait([self._pool.submit(self._stop)], timeout=60)
+        self._pool.submit(self._stop).result()   # begrenzt durch die Timeouts in _cua
 
 
 # --------------------------------------------------------------------------
